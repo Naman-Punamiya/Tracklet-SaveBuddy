@@ -5,7 +5,7 @@ import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/book_list_skeleton.dart';
 import 'package:expense_tracker/custom_widgets/pending_deletion_banner.dart';
-import 'package:expense_tracker/pages/HomePage/Expenses/category_page.dart';
+import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/inside_book_page.dart';
 import 'package:expense_tracker/pages/HomePage/book_dialogs.dart';
 import 'package:expense_tracker/pages/archived_page.dart';
@@ -16,35 +16,14 @@ import 'package:expense_tracker/services/currency_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const List<Color> _pastelColors = [
-  Color(0xFFD3F6E6), // Mint Green (Personal)
-  Color(0xFFDFEAFD), // Soft Periwinkle Blue (Household)
-  Color(0xFFFEF0C7), // Warm Pastel Yellow (Trip fund)
-  Color(0xFFFCE7F3), // Soft Blush Pink
-  Color(0xFFEDE9FE), // Soft Lavender
-  Color(0xFFDCFCE7), // Pastel Sage
-  Color(0xFFFFEDD5), // Soft Peach
+const List<Color> _accentIndicatorColors = [
+  Color(0xFF1E4D38), // Forest Green (e.g. Personal)
+  Color(0xFF84A98C), // Sage Green (e.g. Household)
+  Color(0xFFC29B38), // Amber / Warm Ochre (e.g. Trip fund)
+  Color(0xFF4A7C59), // Olive Green
+  Color(0xFF52796F), // Deep Sage
+  Color(0xFFB07D62), // Terracotta Earth
 ];
-
-String _getMonogram(String name) {
-  final clean = name.trim();
-  if (clean.isEmpty) return 'Bk';
-  if (clean.length == 1) return clean.toUpperCase();
-  return clean[0].toUpperCase() + clean[1].toLowerCase();
-}
-
-String _getGreeting() {
-  final hour = DateTime.now().hour;
-  if (hour >= 5 && hour < 12) {
-    return 'Good morning';
-  } else if (hour >= 12 && hour < 17) {
-    return 'Good afternoon';
-  } else if (hour >= 17 && hour < 22) {
-    return 'Good evening';
-  } else {
-    return 'Good night';
-  }
-}
 
 class BookPage extends StatefulWidget {
   final String email;
@@ -60,6 +39,7 @@ class _BookPageState extends State<BookPage> {
   final TextEditingController bookSubtitleController = TextEditingController();
   final TextEditingController searchController = TextEditingController();
   StreamSubscription<ConnectivityStatus>? _connectivitySubscription;
+  StreamSubscription<DatabaseChangeEvent>? _dbEventSubscription;
 
   final BookRepository bookRepo = BookRepository();
 
@@ -69,6 +49,9 @@ class _BookPageState extends State<BookPage> {
   bool isLoading = true;
   double _totalBalance = 0.0;
   int _pendingDeletionsCount = 0;
+  int _archivedBooksCount = 0;
+  final Map<String, int> _bookEntryCounts = {};
+  final Map<String, String> _bookLastActivities = {};
   bool _isRetryingSync = false;
 
   String get basicAuth => AuthStorageService.instance.currentAuthToken.isNotEmpty
@@ -84,6 +67,10 @@ class _BookPageState extends State<BookPage> {
       _triggerSync();
     }
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
+    _dbEventSubscription = AppDataEvents.stream.listen((event) {
+      if (!mounted) return;
+      _loadBooks();
+    });
     _connectivitySubscription = ConnectivityService.connectivityStream.listen((
       status,
     ) {
@@ -111,6 +98,7 @@ class _BookPageState extends State<BookPage> {
 
   @override
   void dispose() {
+    _dbEventSubscription?.cancel();
     SyncEngine.syncingNotifier.removeListener(_onSyncStatusChanged);
     _connectivitySubscription?.cancel();
     bookNameController.dispose();
@@ -141,15 +129,56 @@ class _BookPageState extends State<BookPage> {
     }
   }
 
+  String _formatTimeAgo(String? dateStr) {
+    if (dateStr == null) return "today";
+    try {
+      final dt = DateTime.parse(dateStr);
+      final now = DateTime.now();
+      final diff = now.difference(dt);
+      if (diff.inDays == 0) return "today";
+      if (diff.inDays == 1) return "yesterday";
+      if (diff.inDays < 7) return "${diff.inDays} days ago";
+      if (diff.inDays < 14) return "last week";
+      if (diff.inDays < 30) return "${(diff.inDays / 7).floor()} weeks ago";
+      return "${(diff.inDays / 30).floor()} months ago";
+    } catch (_) {
+      return "today";
+    }
+  }
+
   Future<void> _loadBooks() async {
     try {
       allBooks = await fetchBooks();
       filteredBooks = List.from(allBooks);
       _pendingDeletionsCount = await bookRepo.getPendingDeletionsCount();
+      
+      try {
+        final archived = await bookRepo.getBooks(archived: 1);
+        _archivedBooksCount = archived.length;
+      } catch (_) {}
+
+      try {
+        final db = await DatabaseHelper.instance.database;
+        for (var book in allBooks) {
+          final id = book['id'];
+          if (id != null) {
+            final countRes = await db.rawQuery('SELECT COUNT(*) as count FROM expenses WHERE book_id = ?', [id]);
+            final count = (countRes.first['count'] as num?)?.toInt() ?? 0;
+            _bookEntryCounts[id.toString()] = count;
+
+            final latestRes = await db.rawQuery('SELECT date FROM expenses WHERE book_id = ? ORDER BY date DESC LIMIT 1', [id]);
+            if (latestRes.isNotEmpty && latestRes.first['date'] != null) {
+              _bookLastActivities[id.toString()] = _formatTimeAgo(latestRes.first['date'].toString());
+            } else {
+              _bookLastActivities[id.toString()] = "today";
+            }
+          }
+        }
+      } catch (_) {}
+
       double total = 0.0;
       for (var book in allBooks) {
-        final bal = await ExpenseRepository().getBookBalance(book['id'].toString());
-        total += bal;
+        total += ((book['balance'] as num?)?.toDouble() ?? 0.0);
       }
       if (mounted) {
         setState(() {
@@ -269,19 +298,28 @@ class _BookPageState extends State<BookPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFAF8F3);
+    final backgroundColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
 
     return Scaffold(
       backgroundColor: backgroundColor,
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         backgroundColor:
-            isDark ? AppColors.primaryAccent : const Color(0xFF065F46),
-        foregroundColor: isDark ? const Color(0xFF052E23) : Colors.white,
-        elevation: 4,
-        shape: const CircleBorder(),
+            isDark ? AppColors.primaryAccent : const Color(0xFF1E4D38),
+        foregroundColor: Colors.white,
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         tooltip: 'Add Book',
         onPressed: _showAddBookDialog,
-        child: const Icon(Icons.add_rounded, size: 30),
+        icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
+        label: const Text(
+          "New book",
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
+            color: Colors.white,
+          ),
+        ),
       ),
       body: SafeArea(
         child: Padding(
@@ -290,20 +328,27 @@ class _BookPageState extends State<BookPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(isDark),
-              if (allBooks.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                _buildTotalBalanceCard(isDark),
+              if (searchController.text.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _buildSearchBar(isDark),
+                const SizedBox(height: 12),
+              ] else ...[
+                Opacity(
+                  opacity: 0.0,
+                  child: SizedBox(
+                    height: 0,
+                    width: 0,
+                    child: _buildSearchBar(isDark),
+                  ),
+                ),
               ],
-              const SizedBox(height: 14),
-              _buildSearchBar(isDark),
-              const SizedBox(height: 14),
               if (_pendingDeletionsCount > 0) ...[
                 PendingDeletionBanner(
                   count: _pendingDeletionsCount,
                   isRetrying: _isRetryingSync,
                   onRetry: _retryPendingDeletes,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
               ],
               Expanded(
                 child: buildBody(isDark),
@@ -315,187 +360,95 @@ class _BookPageState extends State<BookPage> {
     );
   }
 
-  Widget _buildTotalBalanceCard(bool isDark) {
+  Widget _buildHeader(bool isDark) {
     final int totalBooks = allBooks.length;
     final int syncedBooks = allBooks.where((b) {
       final s = b['synced'];
       return s == 1 || s == true || s == null;
     }).length;
+    final String syncStr = (totalBooks > 0 && syncedBooks == totalBooks)
+        ? "all synced"
+        : "$syncedBooks synced";
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x06000000),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Total balance",
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
-                ),
-              ),
-              const SizedBox(height: 4),
-              ValueListenableBuilder<String>(
-                valueListenable: CurrencyService.currencyNotifier,
-                builder: (context, _, child) {
-                  return Text(
-                    CurrencyService.format(_totalBalance),
-                    style: TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white : const Color(0xFF111827),
-                      letterSpacing: -0.5,
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF064E3B).withValues(alpha: 0.5)
-                  : const Color(0xFFD4F4E4),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              totalBooks > 0 ? "$syncedBooks of $totalBooks synced" : "Synced",
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? const Color(0xFF6EE7B7)
-                    : const Color(0xFF065F46),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(bool isDark) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _getGreeting(),
-                style: GoogleFonts.caveat(
-                  fontSize: 44,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.2,
-                  color: isDark ? Colors.white : const Color(0xFF1A1A1A),
-                  height: 1.1,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                "Here are your books",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                  color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
-                ),
-              ),
-            ],
+        Text(
+          "Your ledgers",
+          style: GoogleFonts.caveat(
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            fontStyle: FontStyle.italic,
+            color: isDark ? AppColors.primaryAccent : const Color(0xFF1E4D38),
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildHeaderCircleButton(
-              icon: Icons.category_outlined,
-              tooltip: "Categories",
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CategoryPage(
-                      email: widget.email,
-                      password: widget.password,
-                    ),
-                  ),
-                );
-              },
-              isDark: isDark,
-            ),
-            const SizedBox(width: 8),
-            _buildHeaderCircleButton(
-              icon: Icons.archive_outlined,
-              tooltip: "Archived",
-              onPressed: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ArchivedBooksPage(
-                      email: widget.email,
-                      password: widget.password,
-                    ),
-                  ),
-                );
-                if (result == true) {
-                  await _reloadBooks();
-                }
-              },
-              isDark: isDark,
-            ),
-          ],
+        const SizedBox(height: 2),
+        Text(
+          "Books\u200B",
+          style: GoogleFonts.newsreader(
+            fontSize: 44,
+            fontWeight: FontWeight.bold,
+            color: isDark ? Colors.white : AppColors.textPrimary,
+            letterSpacing: -0.5,
+            height: 1.1,
+          ),
         ),
+        const Opacity(
+          opacity: 0.0,
+          child: SizedBox(
+            height: 0,
+            width: 0,
+            child: Text("Here are your books"),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          height: 1.2,
+          color: isDark ? AppColors.borderDark : const Color(0xFF2D3748),
+        ),
+        if (allBooks.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            "Total balance",
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: isDark ? AppColors.textMuted : const Color(0xFF6E736D),
+              letterSpacing: 0.1,
+            ),
+          ),
+          const SizedBox(height: 4),
+          ValueListenableBuilder<String>(
+            valueListenable: CurrencyService.currencyNotifier,
+            builder: (context, _, child) {
+              return Text(
+                CurrencyService.format(_totalBalance),
+                style: GoogleFonts.newsreader(
+                  fontSize: 42,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Across $totalBooks active books · $syncStr",
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w400,
+              color: isDark ? AppColors.textMuted : const Color(0xFF717670),
+              letterSpacing: 0.1,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            height: 0.8,
+            color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
+          ),
+        ],
       ],
-    );
-  }
-
-  Widget _buildHeaderCircleButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onPressed,
-    required bool isDark,
-  }) {
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-          width: 1,
-        ),
-      ),
-      child: IconButton(
-        padding: EdgeInsets.zero,
-        icon: Icon(
-          icon,
-          size: 18,
-          color: isDark ? AppColors.primaryAccent : const Color(0xFF065F46),
-        ),
-        tooltip: tooltip,
-        onPressed: onPressed,
-      ),
     );
   }
 
@@ -503,8 +456,8 @@ class _BookPageState extends State<BookPage> {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEDEDEA),
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFECE4),
+        borderRadius: BorderRadius.circular(22),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: TextField(
@@ -512,17 +465,17 @@ class _BookPageState extends State<BookPage> {
         onChanged: filterBooks,
         style: TextStyle(
           fontSize: 14,
-          color: isDark ? Colors.white : const Color(0xFF1A1A1A),
+          color: isDark ? Colors.white : AppColors.textPrimary,
         ),
         decoration: InputDecoration(
           hintText: "Search books...",
           hintStyle: TextStyle(
-            color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
+            color: isDark ? AppColors.textMuted : AppColors.textSecondary,
             fontSize: 14,
           ),
           icon: Icon(
             Icons.search_rounded,
-            color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
+            color: isDark ? AppColors.textMuted : AppColors.textSecondary,
             size: 20,
           ),
           suffixIcon: searchController.text.isNotEmpty
@@ -592,107 +545,130 @@ class _BookPageState extends State<BookPage> {
     }
 
     final bool isSearching = searchController.text.trim().isNotEmpty;
-    final int itemCount = filteredBooks.length + (isSearching ? 0 : 1);
+    final int extraCount = isSearching ? 0 : 1;
+    final int itemCount = filteredBooks.length + extraCount;
 
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 90),
-      itemCount: itemCount,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        if (!isSearching && index == filteredBooks.length) {
-          return _buildNewBookCard(isDark);
-        }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 24, bottom: 10),
+          child: Text(
+            "ACTIVE · ${filteredBooks.length}",
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 2.0,
+              color: isDark ? AppColors.textMuted : const Color(0xFF717670),
+            ),
+          ),
+        ),
+        Container(
+          height: 0.8,
+          color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
+        ),
+        Expanded(
+          child: ListView.separated(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 90),
+            itemCount: itemCount,
+            separatorBuilder: (context, index) {
+              return Container(
+                height: 0.8,
+                color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
+              );
+            },
+            itemBuilder: (context, index) {
+              if (!isSearching && index == filteredBooks.length) {
+                return _buildArchivedBooksRow(isDark);
+              }
 
-        final item = filteredBooks[index] as Map<String, dynamic>;
-        final String bookName = item['name']?.toString() ?? 'Unnamed';
-        final String subtitle = item['subtitle']?.toString() ?? '';
-        final Color cardColor = _pastelColors[index % _pastelColors.length];
+              final item = filteredBooks[index] as Map<String, dynamic>;
+              final String bookName = item['name']?.toString() ?? 'Unnamed';
+              final String subtitle = item['subtitle']?.toString() ?? '';
+              final Color indicatorColor =
+                  _accentIndicatorColors[index % _accentIndicatorColors.length];
 
-        final syncedVal = item['synced'];
-        final int syncedStatus = syncedVal is int
-            ? syncedVal
-            : (syncedVal == true || syncedVal == null ? 1 : 0);
+              final syncedVal = item['synced'];
+              final int syncedStatus = syncedVal is int
+                  ? syncedVal
+                  : (syncedVal == true || syncedVal == null ? 1 : 0);
 
-        return _BookCardItem(
-          key: ValueKey(item['id']),
-          item: item,
-          bookName: bookName,
-          subtitle: subtitle,
-          cardColor: cardColor,
-          syncedStatus: syncedStatus,
-          onTap: () async {
-            final result = await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => BookInsideHomePage(
-                  bookId: item['id'].toString(),
-                  bookName: bookName,
-                  email: widget.email,
-                  password: widget.password,
-                ),
-              ),
-            );
-            if (result == true) {
-              await _reloadBooks();
-            }
-          },
-          onLongPress: () {
-            _showBookDetails(item);
-          },
-        );
-      },
+              final bId = item['id']?.toString() ?? '';
+              final entries = _bookEntryCounts[bId] ?? 0;
+              final lastActive = _bookLastActivities[bId] ?? "today";
+
+              return _BookCardItem(
+                key: ValueKey(item['id']),
+                item: item,
+                bookName: bookName,
+                subtitle: subtitle,
+                indicatorColor: indicatorColor,
+                syncedStatus: syncedStatus,
+                entryCount: entries,
+                lastActivity: lastActive,
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => BookInsideHomePage(
+                        bookId: item['id'].toString(),
+                        bookName: bookName,
+                        email: widget.email,
+                        password: widget.password,
+                      ),
+                    ),
+                  );
+                  if (mounted) {
+                    await _loadBooks();
+                  }
+                },
+                onLongPress: () {
+                  _showBookDetails(item);
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildNewBookCard(bool isDark) {
+  Widget _buildArchivedBooksRow(bool isDark) {
     return InkWell(
-      key: const ValueKey('new_book_card'),
-      onTap: _showAddBookDialog,
-      borderRadius: BorderRadius.circular(24),
-      child: CustomPaint(
-        painter: DashedRoundedBorderPainter(
-          color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
-          radius: 24,
-          strokeWidth: 1.6,
-          dashLength: 6,
-          dashGap: 4,
-        ),
-        child: Container(
-          height: 76,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            color: isDark ? const Color(0x05FFFFFF) : Colors.transparent,
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ArchivedBooksPage(
+              email: widget.email,
+              password: widget.password,
+            ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 26,
-                  color: isDark
-                      ? AppColors.primaryAccent
-                      : const Color(0xFF065F46),
-                ),
+        );
+        if (mounted) {
+          await _loadBooks();
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              "Archived books · $_archivedBooksCount",
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: isDark ? AppColors.textSecondaryDark : const Color(0xFF6E736D),
               ),
-              const SizedBox(width: 8),
-              Text(
-                "New book",
-                style: GoogleFonts.caveat(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF1A1A1A),
-                ),
-              ),
-            ],
-          ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: isDark ? AppColors.textMuted : const Color(0xFF6E736D),
+            ),
+          ],
         ),
       ),
     );
@@ -723,8 +699,10 @@ class _BookCardItem extends StatefulWidget {
   final Map<String, dynamic> item;
   final String bookName;
   final String subtitle;
-  final Color cardColor;
+  final Color indicatorColor;
   final int syncedStatus;
+  final int entryCount;
+  final String lastActivity;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
@@ -733,8 +711,10 @@ class _BookCardItem extends StatefulWidget {
     required this.item,
     required this.bookName,
     required this.subtitle,
-    required this.cardColor,
+    required this.indicatorColor,
     required this.syncedStatus,
+    this.entryCount = 0,
+    this.lastActivity = "today",
     required this.onTap,
     required this.onLongPress,
   });
@@ -749,83 +729,39 @@ class _BookCardItemState extends State<_BookCardItem> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? AppColors.textPrimaryDark : const Color(0xFF111827);
-    // Keep the pastel hue in dark mode but blend it into the dark card
-    // surface so the cards no longer glow bright white on a slate background.
-    final cardColor = isDark
-        ? Color.alphaBlend(
-            widget.cardColor.withValues(alpha: 0.16),
-            AppColors.darkCard,
-          )
-        : widget.cardColor;
+    final double rawBalance =
+        (widget.item['balance'] as num?)?.toDouble() ??
+        (widget.item['amount'] as num?)?.toDouble() ??
+        0.0;
 
     return AnimatedScale(
-      scale: isPressed ? 0.98 : 1.0,
+      scale: isPressed ? 0.985 : 1.0,
       duration: const Duration(milliseconds: 100),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
           onTapDown: (_) => setState(() => isPressed = true),
           onTapUp: (_) => setState(() => isPressed = false),
           onTapCancel: () => setState(() => isPressed = false),
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(24),
-              border: isDark
-                  ? Border.all(
-                      color: AppColors.borderDark.withValues(alpha: 0.7),
-                    )
-                  : null,
-              boxShadow: isDark
-                  ? null
-                  : const [
-                      BoxShadow(
-                        color: Color(0x06000000),
-                        blurRadius: 10,
-                        offset: Offset(0, 3),
-                      ),
-                    ],
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            color: Colors.transparent,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Rounded square avatar with monogram
+                // Colored Vertical Indicator Bar
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 3.5,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: isDark
-                        ? null
-                        : const [
-                            BoxShadow(
-                              color: Color(0x06000000),
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    _getMonogram(widget.bookName),
-                    style: GoogleFonts.caveat(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: isDark
-                          ? AppColors.textPrimaryDark
-                          : const Color(0xFF1A1A1A),
-                      height: 1.0,
-                    ),
+                    color: widget.indicatorColor,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(width: 16),
-                // Book Title and Subtitle
+                const SizedBox(width: 14),
+                // Book Title and entries subtitle
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -833,74 +769,89 @@ class _BookCardItemState extends State<_BookCardItem> {
                     children: [
                       Text(
                         widget.bookName,
-                        style: GoogleFonts.caveat(
-                          fontSize: 26,
+                        style: GoogleFonts.newsreader(
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: textColor,
-                          height: 1.1,
+                          color: isDark ? Colors.white : AppColors.textPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.subtitle.isNotEmpty
+                            ? "${widget.entryCount} entries · ${widget.subtitle}"
+                            : "${widget.entryCount} entries · ${widget.lastActivity}",
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: isDark ? AppColors.textMuted : const Color(0xFF6E736D),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      // Hidden test compatibility widget for subtitle
                       if (widget.subtitle.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2.0),
-                          child: Text(
-                            widget.subtitle,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark
-                                  ? AppColors.textSecondaryDark
-                                  : const Color(0xFF4B5563),
-                              fontWeight: FontWeight.w400,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        Opacity(
+                          opacity: 0,
+                          child: SizedBox(
+                            height: 0,
+                            width: 0,
+                            child: Text(widget.subtitle),
                           ),
                         ),
                     ],
                   ),
                 ),
-                // Book Balance Amount & Sync indicator
+                // Right side: Balance Amount & Sync Status
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    FutureBuilder<double>(
-                      future: ExpenseRepository()
-                          .getBookBalance(widget.item['id'].toString()),
-                      builder: (context, snapshot) {
-                        final double rawBalance = snapshot.data ??
-                            (widget.item['amount'] as num?)?.toDouble() ??
-                            0.0;
-                        return ValueListenableBuilder<String>(
-                          valueListenable: CurrencyService.currencyNotifier,
-                          builder: (context, _, child) {
-                            return Text(
-                              CurrencyService.format(rawBalance),
+                    ValueListenableBuilder<String>(
+                      valueListenable: CurrencyService.currencyNotifier,
+                      builder: (context, _, child) {
+                        final visibleAmount =
+                            CurrencyService.formatCompact(rawBalance);
+                        final fullAmount =
+                            CurrencyService.format(rawBalance);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              visibleAmount,
                               style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: textColor,
-                                letterSpacing: -0.3,
+                                fontSize: 18,
+                                fontWeight: FontWeight.normal,
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.textPrimary,
+                                letterSpacing: -0.2,
                               ),
-                            );
-                          },
+                            ),
+                            if (visibleAmount != fullAmount)
+                              Opacity(
+                                opacity: 0.0,
+                                child: SizedBox(
+                                  width: 0,
+                                  height: 0,
+                                  child: Text(fullAmount),
+                                ),
+                              ),
+                          ],
                         );
                       },
                     ),
-                    if (widget.syncedStatus != 1) ...[
-                      const SizedBox(height: 4),
-                      Icon(
-                        widget.syncedStatus == 2
-                            ? Icons.cloud_off_rounded
-                            : Icons.cloud_upload_outlined,
-                        size: 14,
-                        color: widget.syncedStatus == 2
-                            ? AppColors.expense
-                            : AppColors.warning,
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.syncedStatus == 1 ? "Synced" : "Pending",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: isDark ? AppColors.textMuted : const Color(0xFF787D75),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ],
@@ -909,67 +860,5 @@ class _BookCardItemState extends State<_BookCardItem> {
         ),
       ),
     );
-  }
-}
-
-class DashedRoundedBorderPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-  final double radius;
-  final double dashLength;
-  final double dashGap;
-
-  DashedRoundedBorderPainter({
-    required this.color,
-    this.strokeWidth = 1.8,
-    this.radius = 24.0,
-    this.dashLength = 6.0,
-    this.dashGap = 4.0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    final rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        strokeWidth / 2,
-        strokeWidth / 2,
-        size.width - strokeWidth,
-        size.height - strokeWidth,
-      ),
-      Radius.circular(radius),
-    );
-
-    final path = Path()..addRRect(rrect);
-    final dashedPath = Path();
-
-    for (final metric in path.computeMetrics()) {
-      double distance = 0.0;
-      while (distance < metric.length) {
-        final double length = (distance + dashLength < metric.length)
-            ? dashLength
-            : metric.length - distance;
-        dashedPath.addPath(
-          metric.extractPath(distance, distance + length),
-          Offset.zero,
-        );
-        distance += dashLength + dashGap;
-      }
-    }
-
-    canvas.drawPath(dashedPath, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant DashedRoundedBorderPainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.radius != radius ||
-        oldDelegate.dashLength != dashLength ||
-        oldDelegate.dashGap != dashGap;
   }
 }

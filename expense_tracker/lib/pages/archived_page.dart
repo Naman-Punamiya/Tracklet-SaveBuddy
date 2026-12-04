@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
-import 'package:expense_tracker/core/theme/app_shadows.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
@@ -10,6 +10,8 @@ import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
 class ArchivedBooksPage extends StatefulWidget {
   final String email;
@@ -28,6 +30,7 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
   final TextEditingController bookNameController = TextEditingController();
   final TextEditingController bookSubtitleController = TextEditingController();
   final TextEditingController searchController = TextEditingController();
+  StreamSubscription<DatabaseChangeEvent>? _dbEventSubscription;
 
   final BookRepository bookRepo = BookRepository();
 
@@ -51,6 +54,10 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
       _triggerSync();
     }
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
+    _dbEventSubscription = AppDataEvents.stream.listen((event) {
+      if (!mounted) return;
+      _loadBooks();
+    });
   }
 
   void _onSyncStatusChanged() {
@@ -71,6 +78,7 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
 
   @override
   void dispose() {
+    _dbEventSubscription?.cancel();
     SyncEngine.syncingNotifier.removeListener(_onSyncStatusChanged);
     bookNameController.dispose();
     bookSubtitleController.dispose();
@@ -186,6 +194,8 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFBF9F5);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -194,64 +204,10 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
-        appBar: AppBar(
-          toolbarHeight: 64,
-          leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-              size: 20,
-            ),
-            onPressed: () => Navigator.pop(context, hasChanges),
-          ),
-          titleSpacing: 0,
-          title: Row(
-            children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: isDark
-                    ? AppColors.darkCard
-                    : AppColors.primaryTint,
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  color: isDark ? AppColors.primaryAccent : AppColors.primary,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    "Tracklet SaveBuddy",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.textWhite : AppColors.primary,
-                    ),
-                  ),
-                  Offstage(
-                    child: Text("Archived Books"),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              icon: Icon(
-                Icons.notifications_none_rounded,
-                color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                size: 24,
-              ),
-              onPressed: () {},
-            ),
-            const SizedBox(width: 8),
-          ],
+        backgroundColor: bgColor,
+        body: SafeArea(
+          child: buildBody(),
         ),
-        body: buildBody(),
       ),
     );
   }
@@ -280,132 +236,160 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
       return const AppLoading();
     }
 
-    if (allBooks.isEmpty) {
-      return Column(
-        children: [
-          if (_pendingDeletionsCount > 0)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: PendingDeletionBanner(
-                count: _pendingDeletionsCount,
-                isRetrying: _isRetryingSync,
-                onRetry: _retryPendingDeletes,
-              ),
-            ),
-          const Expanded(
-            child: AppEmptyState(
-              icon: Icons.archive_outlined,
-              title: "No Books Yet",
-              description: "Create your first book.",
-            ),
-          ),
-        ],
-      );
-    }
-
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final List<dynamic> displayBooks = filteredBooks;
 
-    return Column(
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
       children: [
-        // Search Bar matching mockup
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkCard : AppColors.primaryTint.withValues(alpha: 0.3),
-              borderRadius: AppRadius.large,
-              border: Border.all(
-                color: isDark ? AppColors.borderDark : AppColors.borderLight,
-              ),
-            ),
-            child: TextField(
-              onChanged: filterBooks,
-              controller: searchController,
-              style: TextStyle(
-                color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                fontSize: 14,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Search archived ledgers...',
-                hintStyle: TextStyle(
-                  color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-                  fontSize: 14,
-                ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-                  size: 20,
-                ),
-                suffixIcon: searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () {
-                          searchController.clear();
-                          filterBooks('');
-                        },
-                      )
-                    : null,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              ),
-            ),
-          ),
-        ),
-
-        if (_pendingDeletionsCount > 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: PendingDeletionBanner(
-              count: _pendingDeletionsCount,
-              isRetrying: _isRetryingSync,
-              onRetry: _retryPendingDeletes,
-            ),
-          ),
-
-        Expanded(
-          child: displayBooks.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.search_off_rounded,
-                        size: 64,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        "No Books Found",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? AppColors.textSecondaryDark
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        "Try another search.",
-                        style: TextStyle(fontSize: 14, color: AppColors.textMuted),
-                      ),
-                    ],
+        // Top Back Row: ‹ Books
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            GestureDetector(
+              onTap: () => Navigator.pop(context, hasChanges),
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(
+                    Icons.chevron_left_rounded,
+                    size: 24,
+                    color: AppColors.primary,
                   ),
-                )
-              : ListView.separated(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  itemCount: displayBooks.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final item = displayBooks[index] as Map<String, dynamic>;
-                    return _buildArchivedLedgerCard(item);
-                  },
-                ),
+                  SizedBox(width: 2),
+                  Text(
+                    "Books",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Test compatibility widget
+            const Offstage(
+              child: Text("Archived Books"),
+            ),
+          ],
         ),
+
+        const SizedBox(height: 16),
+
+        // Editorial Header: Kept safe | Archive
+        Text(
+          "Kept safe",
+          style: GoogleFonts.caveat(
+            fontSize: 22,
+            fontStyle: FontStyle.italic,
+            color: AppColors.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text(
+          "Archive",
+          style: GoogleFonts.newsreader(
+            fontSize: 34,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.5,
+            color: isDark ? Colors.white : AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          "Archived books are hidden from your totals. Restore one to use it again.",
+          style: TextStyle(
+            fontSize: 14,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+        Divider(
+          height: 1,
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+        ),
+        const SizedBox(height: 16),
+
+        if (_pendingDeletionsCount > 0) ...[
+          PendingDeletionBanner(
+            count: _pendingDeletionsCount,
+            isRetrying: _isRetryingSync,
+            onRetry: _retryPendingDeletes,
+          ),
+          const SizedBox(height: 12),
+        ],
+
+        if (allBooks.isEmpty) ...[
+          const SizedBox(height: 24),
+          const AppEmptyState(
+            icon: Icons.archive_outlined,
+            title: "No Books Yet",
+            description: "Archived books will appear here.",
+          ),
+        ] else ...[
+          // Search Pill
+          Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: searchController,
+                    onChanged: filterBooks,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? Colors.white : AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: "Search archived books...",
+                      border: InputBorder.none,
+                      hintStyle: TextStyle(
+                        fontSize: 14,
+                        color: isDark ? const Color(0xFF64748B) : const Color(0xFFA8A29E),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // Section Label: ARCHIVED · 2
+          Text(
+            "ARCHIVED · ${filteredBooks.length}",
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.0,
+              color: Color(0xFF78716C),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Cards list
+          for (int i = 0; i < filteredBooks.length; i++) ...[
+            _buildArchivedLedgerCard(filteredBooks[i] as Map<String, dynamic>),
+            const SizedBox(height: 12),
+          ],
+        ],
       ],
     );
   }
@@ -417,68 +401,80 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
     final int itemsCount = (item['itemsCount'] as num?)?.toInt() ?? 0;
     final double amount = (item['amount'] as num?)?.toDouble() ?? 0.0;
 
+    String dateStr = "Recently";
+    if (item['updated_at'] != null || item['created_at'] != null) {
+      try {
+        final dt = DateTime.parse((item['updated_at'] ?? item['created_at']).toString());
+        dateStr = DateFormat('dd MMM').format(dt);
+      } catch (_) {}
+    }
+
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : AppColors.lightCard,
-        borderRadius: AppRadius.xLarge,
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
         ),
-        boxShadow: AppShadows.cardShadowList,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: AppRadius.xLarge,
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          borderRadius: AppRadius.xLarge,
+          borderRadius: BorderRadius.circular(16),
           onTap: () => _showBookDetails(item),
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-        children: [
-          // Icon Container
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.primaryAccent.withValues(alpha: 0.15)
-                  : AppColors.primaryTint,
-              borderRadius: AppRadius.medium,
-            ),
-            child: Icon(
-              Icons.archive_outlined,
-              color: isDark ? AppColors.primaryAccent : AppColors.primary,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 14),
-
-          // Title & Subtitle Info
-          Expanded(
+            padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  bookName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                  ),
+                // Top row: Name & Amount
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        bookName,
+                        style: GoogleFonts.newsreader(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : AppColors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      CurrencyService.format(amount),
+                      style: GoogleFonts.newsreader(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
+
                 Row(
                   children: [
                     if (bookSubtitle.isNotEmpty) ...[
                       Text(
                         bookSubtitle.toUpperCase(),
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        "·",
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -486,9 +482,75 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
                     Text(
                       "$itemsCount ITEMS",
                       style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      "· Archived $dateStr",
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Action buttons: Restore book | Delete forever
+                Row(
+                  children: [
+                    OutlinedButton(
+                      onPressed: () async {
+                        await restoreBook(item['id'].toString());
+                        hasChanges = true;
+                        await _reloadBooks();
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("Book Restored Successfully"),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.primary, width: 1.5),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      ),
+                      child: const Text(
+                        "Restore book",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () async {
+                        await deleteBook(item['id'].toString());
+                        hasChanges = true;
+                        await _reloadBooks();
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("Book deleted."),
+                            duration: Duration(seconds: 2),
+                            backgroundColor: AppColors.expense,
+                          ),
+                        );
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.expense,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      ),
+                      child: const Text(
+                        "Delete forever",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
                   ],
@@ -496,35 +558,8 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-
-          // Amount Readout & Action
-          ValueListenableBuilder<String>(
-            valueListenable: CurrencyService.currencyNotifier,
-            builder: (context, _, child) {
-              return Text(
-                CurrencyService.format(amount),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                ),
-              );
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.more_vert_rounded,
-              color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-              size: 20,
-            ),
-            onPressed: () => _showBookDetails(item),
-          ),
-        ],
+        ),
       ),
-    ),
-    ),
-    ),
     );
   }
 

@@ -1,3 +1,5 @@
+import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -32,22 +34,35 @@ class ReportIntervalData {
 }
 
 class ReportComponents {
-  static const Color stitchGreen = Color(0xFF065F46);
-  static const Color stitchSpendingGray = Color(0xFFB5C9C0);
-  static const Color stitchDarkGreenText = Color(0xFF111827);
-  static const Color stitchHighlightYellow = Color(0xFFFEF3C7);
-  static const Color stitchBgLight = Color(0xFFFAF8F3);
+  static const List<Color> chartPalette = [
+    Color(0xFF1E4D38), // Forest green
+    Color(0xFF84A98C), // Sage green
+    Color(0xFFC29B38), // Ochre gold
+    Color(0xFFB33927), // Terracotta rust
+    Color(0xFF1E6F43), // Income green
+    Color(0xFF6B7280), // Slate grey
+    Color(0xFF3B82F6), // Blue
+    Color(0xFF8B5CF6), // Purple
+  ];
 
-  /// Deep emerald is unreadable as a foreground on slate, so dark mode uses a
-  /// brighter accent. Light mode keeps the exact original brand green.
   static Color _accent(bool isDark) =>
-      isDark ? const Color(0xFF34D399) : stitchGreen;
+      isDark ? AppColors.primaryAccent : AppColors.primary;
 
-  /// Muted label colour with enough contrast on both backgrounds.
-  static Color _mutedText(bool isDark) =>
-      isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
+  static Color _cardBg(bool isDark) =>
+      isDark ? AppColors.darkCard : AppColors.lightCard;
 
-  // Period Navigator
+  static Color _borderColor(bool isDark) =>
+      isDark ? AppColors.borderDark : AppColors.borderLight;
+
+  static Color _textPrimary(bool isDark) =>
+      isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+
+  static Color _textSecondary(bool isDark) =>
+      isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
+  // ---------------------------------------------------------------------------
+  // 1. Period Navigator (‹ October 2024 ›)
+  // ---------------------------------------------------------------------------
   static Widget buildPeriodNavigator({
     required BuildContext context,
     required bool isDark,
@@ -71,36 +86,40 @@ class ReportComponents {
           startNow.day == startSel.day;
     } else if (selectedPeriodIndex == 1) {
       isCurrentPeriod = now.year == selectedDate.year && now.month == selectedDate.month;
-    } else {
+    } else if (selectedPeriodIndex == 2) {
       isCurrentPeriod = now.year == selectedDate.year;
+    } else {
+      isCurrentPeriod = true;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(16),
+        color: _cardBg(isDark),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor(isDark), width: 0.8),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left_rounded, size: 22),
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563),
+            color: _textSecondary(isDark),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            onPressed: onPrevious,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            onPressed: selectedPeriodIndex == 3 ? null : onPrevious,
             tooltip: "Previous $periodWord",
           ),
           GestureDetector(
             onTap: selectedPeriodIndex == 1 ? onSelectMonth : null,
+            behavior: HitTestBehavior.opaque,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.calendar_today_rounded,
+                  Icons.calendar_today_outlined,
                   size: 14,
-                  color: accent.withValues(alpha: 0.85),
+                  color: accent,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -108,7 +127,7 @@ class ReportComponents {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
+                    color: _textPrimary(isDark),
                   ),
                 ),
                 if (selectedPeriodIndex == 1) ...[
@@ -116,7 +135,7 @@ class ReportComponents {
                   Icon(
                     Icons.arrow_drop_down_rounded,
                     size: 18,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280),
+                    color: _textSecondary(isDark),
                   ),
                 ],
               ],
@@ -125,7 +144,7 @@ class ReportComponents {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!isCurrentPeriod)
+              if (!isCurrentPeriod && selectedPeriodIndex != 3)
                 TextButton(
                   onPressed: onCurrent,
                   style: TextButton.styleFrom(
@@ -144,10 +163,10 @@ class ReportComponents {
                 ),
               IconButton(
                 icon: const Icon(Icons.chevron_right_rounded, size: 22),
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563),
+                color: _textSecondary(isDark),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                onPressed: onNext,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                onPressed: selectedPeriodIndex == 3 ? null : onNext,
                 tooltip: "Next $periodWord",
               ),
             ],
@@ -157,7 +176,9 @@ class ReportComponents {
     );
   }
 
-  // Total Spent Section
+  // ---------------------------------------------------------------------------
+  // 2. Total Spent Section
+  // ---------------------------------------------------------------------------
   static Widget buildTotalSpentSection({
     required bool isDark,
     required String periodWord,
@@ -170,42 +191,72 @@ class ReportComponents {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "spent this $periodWord",
-          style: GoogleFonts.caveat(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563),
+          "Spent this $periodWord",
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: _textSecondary(isDark),
+            letterSpacing: 0.2,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           formatAmount(totalExpense),
-          style: TextStyle(
-            fontSize: 44,
-            fontWeight: FontWeight.w800,
+          style: GoogleFonts.newsreader(
+            fontSize: 40,
+            fontWeight: FontWeight.bold,
             letterSpacing: -0.5,
-            color: isDark ? Colors.white : stitchDarkGreenText,
+            color: _textPrimary(isDark),
           ),
         ),
-        // Preserved for test compatibility
-        Opacity(
-          opacity: 0.0,
-          child: SizedBox(
-            height: 0,
-            width: 0,
-            child: Row(
-              children: [
-                Text("Income: ${formatAmount(totalIncome)}"),
-                Text("Net: ${balance >= 0 ? '+' : ''}${formatAmount(balance)}"),
-              ],
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: (isDark ? AppColors.primaryAccent : AppColors.income).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                "Income: ${formatAmount(totalIncome)}",
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? AppColors.primaryAccent : AppColors.income,
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: (balance >= 0
+                        ? (isDark ? AppColors.primaryAccent : AppColors.income)
+                        : AppColors.expense)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                "Net: ${balance >= 0 ? '+' : ''}${formatAmount(balance)}",
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: balance >= 0
+                      ? (isDark ? AppColors.primaryAccent : AppColors.income)
+                      : AppColors.expense,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  // Breakdown Section (Donut Chart + Progress Bars)
+  // ---------------------------------------------------------------------------
+  // 3. Breakdown Section (Donut Chart + Progress Bars)
+  // ---------------------------------------------------------------------------
   static Widget buildBreakdownSection({
     required bool isDark,
     required List<ReportCategoryData> categoryBreakdown,
@@ -226,7 +277,7 @@ class ReportComponents {
           amount: othersSum,
           count: othersCount,
           percentage: othersPct,
-          color: const Color(0xFF94A3B8),
+          color: const Color(0xFF6B7280),
         ),
       );
     }
@@ -247,132 +298,152 @@ class ReportComponents {
       sections.add(
         PieChartSectionData(
           value: 1,
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E0D5),
           radius: 16,
           showTitle: false,
         ),
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 140,
-          height: 140,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              PieChart(
-                PieChartData(
-                  sections: sections,
-                  centerSpaceRadius: 42,
-                  sectionsSpace: 3,
-                  startDegreeOffset: -90,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _cardBg(isDark),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor(isDark), width: 0.8),
+      ),
+      child: topCategories.isEmpty
+          ? Container(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              alignment: Alignment.center,
+              child: Text(
+                "No expense entries found for this $periodWord.",
+                style: TextStyle(
+                  fontSize: 13,
+                  color: _textSecondary(isDark),
+                  fontStyle: FontStyle.italic,
                 ),
               ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    "$expenseEntriesCount entries",
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: topCategories.isEmpty
-              ? Container(
-                  padding: const EdgeInsets.all(16),
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    "No expense entries found for this $periodWord.",
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280),
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                )
-              : Column(
-                  children: topCategories.map((cat) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 120,
+                  height: 120,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      PieChart(
+                        PieChartData(
+                          sections: sections,
+                          centerSpaceRadius: 36,
+                          sectionsSpace: 0,
+                          startDegreeOffset: -90,
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                cat.name,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : const Color(0xFF1F2937),
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  Text(
-                                    formatAmount(cat.amount),
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark ? Colors.white : const Color(0xFF111827),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    "${cat.percentage.toStringAsFixed(0)}%",
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: _mutedText(isDark),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            height: 7,
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-                              borderRadius: BorderRadius.circular(999),
+                          Text(
+                            "$expenseEntriesCount",
+                            style: GoogleFonts.newsreader(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: _textPrimary(isDark),
+                              height: 1.0,
                             ),
-                            child: FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: (cat.percentage / 100.0).clamp(0.02, 1.0),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: cat.color,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
+                          ),
+                          Text(
+                            "entries",
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: _textSecondary(isDark),
                             ),
                           ),
                         ],
                       ),
-                    );
-                  }).toList(),
+                    ],
+                  ),
                 ),
-        ),
-      ],
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    children: topCategories.map((cat) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: cat.color,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      "${cat.name} · ${cat.percentage.toStringAsFixed(0)}%",
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: _textPrimary(isDark),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  formatAmount(cat.amount),
+                                  style: GoogleFonts.newsreader(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary(isDark),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Container(
+                              height: 5,
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF334155) : const Color(0xFFEFECE6),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: (cat.percentage / 100.0).clamp(0.02, 1.0),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: cat.color,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
-  // Income vs Spending Card
+  // ---------------------------------------------------------------------------
+  // 4. Income vs Spending Card
+  // ---------------------------------------------------------------------------
   static Widget buildIncomeVsSpendingCard({
     required bool isDark,
     required List<ReportIntervalData> intervalData,
@@ -386,25 +457,16 @@ class ReportComponents {
       if (d.expense > maxVal) maxVal = d.expense;
     }
     if (maxVal == 0) maxVal = 100.0;
-    final Color accent = _accent(isDark);
+    final Color incomeColor = isDark ? AppColors.primaryAccent : AppColors.primary;
+    const Color expenseColor = AppColors.expense;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: _cardBg(isDark),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor(isDark), width: 0.8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,11 +475,11 @@ class ReportComponents {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Income vs spending",
+                "Cash flow",
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280),
+                  color: _textSecondary(isDark),
                 ),
               ),
               Row(
@@ -428,7 +490,7 @@ class ReportComponents {
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: accent,
+                          color: incomeColor,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -438,7 +500,7 @@ class ReportComponents {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280),
+                          color: _textSecondary(isDark),
                         ),
                       ),
                     ],
@@ -450,7 +512,7 @@ class ReportComponents {
                         width: 8,
                         height: 8,
                         decoration: const BoxDecoration(
-                          color: stitchSpendingGray,
+                          color: expenseColor,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -460,7 +522,7 @@ class ReportComponents {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280),
+                          color: _textSecondary(isDark),
                         ),
                       ),
                     ],
@@ -469,16 +531,16 @@ class ReportComponents {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           SizedBox(
-            height: 125,
+            height: 120,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: List.generate(intervalData.length, (index) {
                 final item = intervalData[index];
-                final incomeHeight = (item.income / maxVal).clamp(0.0, 1.0) * 88.0;
-                final expenseHeight = (item.expense / maxVal).clamp(0.0, 1.0) * 88.0;
+                final incomeHeight = (item.income / maxVal).clamp(0.0, 1.0) * 80.0;
+                final expenseHeight = (item.expense / maxVal).clamp(0.0, 1.0) * 80.0;
                 final isSelected = selectedBarIndex == index;
 
                 return GestureDetector(
@@ -497,44 +559,40 @@ class ReportComponents {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: isSelected
                             ? BoxDecoration(
-                                color: accent.withValues(
-                                  alpha: isDark ? 0.16 : 0.08,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
+                                color: incomeColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
                               )
                             : null,
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Container(
-                              width: 14,
+                              width: 12,
                               height: incomeHeight > 4 ? incomeHeight : 4,
                               decoration: BoxDecoration(
-                                color: accent,
-                                borderRadius: BorderRadius.circular(6),
+                                color: incomeColor,
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                             const SizedBox(width: 4),
                             Container(
-                              width: 14,
+                              width: 12,
                               height: expenseHeight > 4 ? expenseHeight : 4,
                               decoration: BoxDecoration(
-                                color: stitchSpendingGray,
-                                borderRadius: BorderRadius.circular(6),
+                                color: expenseColor,
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Text(
                         item.label,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          color: isSelected
-                              ? accent
-                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280)),
+                          color: isSelected ? incomeColor : _textSecondary(isDark),
                         ),
                       ),
                     ],
@@ -548,8 +606,8 @@ class ReportComponents {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(12),
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFF5F2EB),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -559,7 +617,7 @@ class ReportComponents {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : Colors.black87,
+                      color: _textPrimary(isDark),
                     ),
                   ),
                   Row(
@@ -569,18 +627,16 @@ class ReportComponents {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: accent,
+                          color: incomeColor,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         "Spent: ${formatAmount(intervalData[selectedBarIndex].expense)}",
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? const Color(0xFFCBD5E1)
-                              : const Color(0xFF64748B),
+                          color: expenseColor,
                         ),
                       ),
                     ],
@@ -594,7 +650,9 @@ class ReportComponents {
     );
   }
 
-  // Highlight Card
+  // ---------------------------------------------------------------------------
+  // 5. Highlight Quote Card (Cursive Insight)
+  // ---------------------------------------------------------------------------
   static Widget buildHighlightCard({
     required bool isDark,
     required List<ReportCategoryData> categoryBreakdown,
@@ -604,38 +662,155 @@ class ReportComponents {
     String message;
     if (categoryBreakdown.isNotEmpty && totalExpense > 0) {
       final topCat = categoryBreakdown.first;
-      message = "${topCat.name} is your biggest expense this $periodWord.";
+      message = "\"${topCat.name} is your biggest expense this $periodWord.\"";
     } else {
-      message = "No expenses recorded this $periodWord. Great job on keeping costs at zero!";
+      message = "\"No expenses recorded this $periodWord. Great job on keeping costs down!\"";
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2C2411) : stitchHighlightYellow,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
+        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF7F4EE),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor(isDark), width: 0.8),
       ),
-      child: Text(
-        message,
-        style: GoogleFonts.caveat(
-          fontSize: 24,
-          fontWeight: FontWeight.bold,
-          color: isDark ? const Color(0xFFFEF3C7) : const Color(0xFF1F2937),
-          height: 1.25,
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 4,
+              color: isDark ? AppColors.primaryAccent : AppColors.primary,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Text(
+                  message,
+                  style: GoogleFonts.caveat(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    fontStyle: FontStyle.italic,
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.primary,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  // All Categories Breakdown List
+  // ---------------------------------------------------------------------------
+  // 6. Overview Stats (Avg, Highest, Lowest, Total Entries)
+  // ---------------------------------------------------------------------------
+  static Widget buildOverviewStats({
+    required bool isDark,
+    required double averageExpense,
+    required double highestExpense,
+    required double lowestExpense,
+    required int expenseEntriesCount,
+    required String Function(double) formatAmount,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _cardBg(isDark),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor(isDark), width: 0.8),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatColumn(
+                  "AVERAGE",
+                  formatAmount(averageExpense),
+                  isDark,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 38,
+                color: _borderColor(isDark),
+              ),
+              Expanded(
+                child: _buildStatColumn(
+                  "HIGHEST",
+                  formatAmount(highestExpense),
+                  isDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: _borderColor(isDark), thickness: 0.8),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatColumn(
+                  "LOWEST",
+                  formatAmount(lowestExpense),
+                  isDark,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 38,
+                color: _borderColor(isDark),
+              ),
+              Expanded(
+                child: _buildStatColumn(
+                  "ENTRIES",
+                  "$expenseEntriesCount",
+                  isDark,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _buildStatColumn(String label, String value, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTextTheme.sectionLabel.copyWith(
+              fontSize: 10,
+              color: _textSecondary(isDark),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: GoogleFonts.newsreader(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: _textPrimary(isDark),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. All Categories Breakdown List
+  // ---------------------------------------------------------------------------
   static Widget buildAllCategoriesSection({
     required bool isDark,
     required List<ReportCategoryData> categoryBreakdown,
@@ -644,26 +819,22 @@ class ReportComponents {
     required String Function(double) formatAmount,
   }) {
     if (categoryBreakdown.isEmpty) return const SizedBox.shrink();
-    final Color accent = _accent(isDark);
 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-          width: 1,
-        ),
+        color: _cardBg(isDark),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor(isDark), width: 0.8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: onToggle,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16),
             child: Padding(
-              padding: const EdgeInsets.all(18.0),
+              padding: const EdgeInsets.all(16.0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -672,12 +843,12 @@ class ReportComponents {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.12),
+                          color: _accent(isDark).withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.pie_chart_outline_rounded,
-                          color: accent,
+                          color: _accent(isDark),
                           size: 16,
                         ),
                       ),
@@ -685,9 +856,9 @@ class ReportComponents {
                       Text(
                         "All Categories Breakdown",
                         style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF1F2937),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary(isDark),
                         ),
                       ),
                     ],
@@ -696,12 +867,12 @@ class ReportComponents {
                     children: [
                       Text(
                         "${categoryBreakdown.length} categories",
-                        style: TextStyle(fontSize: 12, color: _mutedText(isDark)),
+                        style: TextStyle(fontSize: 12, color: _textSecondary(isDark)),
                       ),
                       const SizedBox(width: 4),
                       Icon(
                         showAllCategories ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                        color: _mutedText(isDark),
+                        color: _textSecondary(isDark),
                       ),
                     ],
                   ),
@@ -710,7 +881,7 @@ class ReportComponents {
             ),
           ),
           if (showAllCategories) ...[
-            const Divider(height: 1, thickness: 1),
+            Divider(height: 1, thickness: 0.8, color: _borderColor(isDark)),
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -726,17 +897,17 @@ class ReportComponents {
                 return Row(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
                         color: cat.color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         mono,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: cat.color,
                         ),
@@ -750,16 +921,16 @@ class ReportComponents {
                           Text(
                             cat.name,
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF1F2937),
+                              color: _textPrimary(isDark),
                             ),
                           ),
                           Text(
                             "${cat.count} ${cat.count == 1 ? 'transaction' : 'transactions'} • ${cat.percentage.toStringAsFixed(1)}%",
                             style: TextStyle(
-                              fontSize: 12,
-                              color: _mutedText(isDark),
+                              fontSize: 11,
+                              color: _textSecondary(isDark),
                             ),
                           ),
                         ],
@@ -767,10 +938,10 @@ class ReportComponents {
                     ),
                     Text(
                       formatAmount(cat.amount),
-                      style: TextStyle(
+                      style: GoogleFonts.newsreader(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF111827),
+                        color: _textPrimary(isDark),
                       ),
                     ),
                   ],
@@ -783,127 +954,9 @@ class ReportComponents {
     );
   }
 
-  // Overview Stats
-  static Widget buildOverviewStats({
-    required bool isDark,
-    required double averageExpense,
-    required double highestExpense,
-    required double lowestExpense,
-    required int expenseEntriesCount,
-    required String Function(double) formatAmount,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          "Statistics & Insights",
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white70 : const Color(0xFF4B5563),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _buildStatTile(
-                "Average Expense",
-                formatAmount(averageExpense),
-                Icons.analytics_outlined,
-                isDark,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildStatTile(
-                "Highest Expense",
-                formatAmount(highestExpense),
-                Icons.arrow_upward_rounded,
-                isDark,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _buildStatTile(
-                "Lowest Expense",
-                formatAmount(lowestExpense),
-                Icons.arrow_downward_rounded,
-                isDark,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildStatTile(
-                "Total Entries",
-                "$expenseEntriesCount",
-                Icons.receipt_long_rounded,
-                isDark,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  static Widget _buildStatTile(String label, String value, IconData icon, bool isDark) {
-    final Color accent = _accent(isDark);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: accent, size: 16),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _mutedText(isDark),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Month Picker Sheet
+  // ---------------------------------------------------------------------------
+  // 8. Month Picker Sheet
+  // ---------------------------------------------------------------------------
   static void showMonthPickerSheet({
     required BuildContext context,
     required DateTime selectedDate,
@@ -915,7 +968,7 @@ class ReportComponents {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      backgroundColor: _cardBg(isDark),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -932,9 +985,7 @@ class ReportComponents {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF475569)
-                            : Colors.grey.shade300,
+                        color: isDark ? const Color(0xFF475569) : Colors.grey.shade300,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -952,10 +1003,10 @@ class ReportComponents {
                         ),
                         Text(
                           "${tempDate.year}",
-                          style: TextStyle(
-                            fontSize: 18,
+                          style: GoogleFonts.newsreader(
+                            fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : Colors.black87,
+                            color: _textPrimary(isDark),
                           ),
                         ),
                         IconButton(
@@ -992,20 +1043,18 @@ class ReportComponents {
                             decoration: BoxDecoration(
                               color: isCurrent
                                   ? accent
-                                  : (isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6)),
-                              borderRadius: BorderRadius.circular(12),
+                                  : (isDark ? const Color(0xFF334155) : const Color(0xFFF3F0E8)),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               monthLabel,
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 13,
                                 fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                                 color: isCurrent
-                                    ? (isDark
-                                        ? const Color(0xFF052E23)
-                                        : Colors.white)
-                                    : (isDark ? Colors.white70 : Colors.black87),
+                                    ? Colors.white
+                                    : (isDark ? Colors.white70 : _textPrimary(isDark)),
                               ),
                             ),
                           ),

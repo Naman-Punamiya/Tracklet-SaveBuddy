@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 abstract class AppColors {
-  // Brand Colors - Stitch Emerald Trust
-  static const Color primary = Color(0xFF065F46);
-  static const Color primaryLight = Color(0xFF0A7A3E);
-  static const Color primaryTint = Color(0xFFD4F4E4);
-  static const Color primaryDark = Color(0xFF044E39);
+  // Brand Colors - Editorial Forest Green
+  static const Color primary = Color(0xFF1E4D38);
+  static const Color primaryLight = Color(0xFF84A98C);
+  static const Color primaryTint = Color(0xFFE8F2EC);
+  static const Color primaryDark = Color(0xFF143728);
   static const Color primaryAccent = Color(0xFF10B981);
+  static const Color amber = Color(0xFFC29B38);
 
-  // Background & Surface - Warm Cream Light
-  static const Color lightBackground = Color(0xFFFAF8F3);
+  // Background & Surface - Warm Cream / Parchment
+  static const Color lightBackground = Color(0xFFF7F6F1);
   static const Color lightSurface = Colors.white;
   static const Color lightCard = Colors.white;
 
@@ -19,17 +20,17 @@ abstract class AppColors {
   static const Color darkCard = Color(0xFF1E293B);
 
   // Financial Status Colors
-  static const Color income = Color(0xFF10B981);
+  static const Color income = Color(0xFF1E6F43);
   static const Color incomeTint = Color(0xFFD1FAE5);
-  static const Color expense = Color(0xFFEF4444);
+  static const Color expense = Color(0xFFB33927);
   static const Color expenseTint = Color(0xFFFEE2E2);
-  static const Color warning = Color(0xFFF59E0B);
+  static const Color warning = Color(0xFFC29B38);
   static const Color warningTint = Color(0xFFFEF3C7);
 
   // Text Colors
-  static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF64748B);
-  static const Color textMuted = Color(0xFF94A3B8);
+  static const Color textPrimary = Color(0xFF141814);
+  static const Color textSecondary = Color(0xFF6E736D);
+  static const Color textMuted = Color(0xFF8C8C88);
   static const Color textWhite = Colors.white;
 
   // Text Colors - Dark mode (kept close to the light tokens so the design
@@ -38,7 +39,7 @@ abstract class AppColors {
   static const Color textSecondaryDark = Color(0xFFCBD5E1);
 
   // Borders & Dividers
-  static const Color borderLight = Color(0xFFE2E8F0);
+  static const Color borderLight = Color(0xFFE5E0D5);
   static const Color borderDark = Color(0xFF334155);
 
   // Shadow Colors

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/report_components.dart';
 import 'package:expense_tracker/repositories/repository.dart';
@@ -11,12 +14,14 @@ class ExpenseReport extends StatefulWidget {
   final String bookId;
   final String email;
   final String password;
+  final String? bookName;
 
   const ExpenseReport({
     super.key,
     required this.bookId,
     required this.email,
     this.password = '',
+    this.bookName,
   });
 
   @override
@@ -28,10 +33,11 @@ class _ExpenseReportState extends State<ExpenseReport> {
   final CategoryRepository _categoryRepo = CategoryRepository();
 
   late Future<void> _reportFuture;
+  StreamSubscription<DatabaseChangeEvent>? _dbEventSubscription;
   List<dynamic> _allExpenses = [];
 
-  // Period: 0 = Week, 1 = Month, 2 = Year
-  int _selectedPeriodIndex = 1; // Default to Month (as in Stitch design)
+  // Period: 0 = Week, 1 = Month, 2 = Year, 3 = All time
+  int _selectedPeriodIndex = 1; // Default to Month
   DateTime _selectedDate = DateTime.now();
 
   // Metrics
@@ -48,26 +54,24 @@ class _ExpenseReportState extends State<ExpenseReport> {
   int? _selectedBarIndex;
   bool _showAllCategories = false;
 
-  // Stitch Design Palette
-  static const Color stitchGreen = Color(0xFF065F46);
-  static const Color stitchDarkGreenText = Color(0xFF111827);
-  static const Color stitchBgLight = Color(0xFFFAF8F3);
-
-  final List<Color> _chartPalette = const [
-    Color(0xFF065F46), // Food: Emerald Green
-    Color(0xFF3B82F6), // Home: Blue
-    Color(0xFFF59E0B), // Transport: Amber
-    Color(0xFF94A3B8), // Others: Slate Gray
-    Color(0xFFEC4899), // Pink
-    Color(0xFF8B5CF6), // Purple
-    Color(0xFF14B8A6), // Teal
-    Color(0xFFF97316), // Orange
-  ];
+  final List<Color> _chartPalette = ReportComponents.chartPalette;
 
   @override
   void initState() {
     super.initState();
     _reportFuture = _loadData();
+    _dbEventSubscription = AppDataEvents.stream.listen((event) {
+      if (!mounted) return;
+      if (event.bookId == null || event.bookId == widget.bookId) {
+        _loadData();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _dbEventSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -161,9 +165,12 @@ class _ExpenseReportState extends State<ExpenseReport> {
       } else if (_selectedPeriodIndex == 1) {
         // Month
         return date.year == _selectedDate.year && date.month == _selectedDate.month;
-      } else {
+      } else if (_selectedPeriodIndex == 2) {
         // Year
         return date.year == _selectedDate.year;
+      } else {
+        // All time
+        return true;
       }
     }).toList();
   }
@@ -186,7 +193,7 @@ class _ExpenseReportState extends State<ExpenseReport> {
       final days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       return List.generate(7, (i) => ReportIntervalData(label: days[i], income: incs[i], expense: exps[i]));
     } else if (_selectedPeriodIndex == 1) {
-      // Month: W1..W4 (4 intervals as in Stitch design)
+      // Month: W1..W4
       final List<double> incs = List.filled(4, 0.0);
       final List<double> exps = List.filled(4, 0.0);
       for (var item in items) {
@@ -215,7 +222,7 @@ class _ExpenseReportState extends State<ExpenseReport> {
         ReportIntervalData(label: "W3", income: incs[2], expense: exps[2]),
         ReportIntervalData(label: "W4", income: incs[3], expense: exps[3]),
       ];
-    } else {
+    } else if (_selectedPeriodIndex == 2) {
       // Year: Q1..Q4
       final List<double> incs = List.filled(4, 0.0);
       final List<double> exps = List.filled(4, 0.0);
@@ -235,6 +242,25 @@ class _ExpenseReportState extends State<ExpenseReport> {
         ReportIntervalData(label: "Q3", income: incs[2], expense: exps[2]),
         ReportIntervalData(label: "Q4", income: incs[3], expense: exps[3]),
       ];
+    } else {
+      // All time: Last 4 years
+      final currentYear = DateTime.now().year;
+      final years = [currentYear - 3, currentYear - 2, currentYear - 1, currentYear];
+      final List<double> incs = List.filled(4, 0.0);
+      final List<double> exps = List.filled(4, 0.0);
+      for (var item in items) {
+        final date = _parseDate(item['date']);
+        final yIndex = years.indexOf(date.year);
+        final amt = _parseAmount(item['amount']);
+        if (yIndex >= 0) {
+          if (isTransactionCredit(item['credit'])) {
+            incs[yIndex] += amt;
+          } else {
+            exps[yIndex] += amt;
+          }
+        }
+      }
+      return List.generate(4, (i) => ReportIntervalData(label: "${years[i]}", income: incs[i], expense: exps[i]));
     }
   }
 
@@ -282,7 +308,7 @@ class _ExpenseReportState extends State<ExpenseReport> {
         _selectedDate = _selectedDate.add(Duration(days: direction * 7));
       } else if (_selectedPeriodIndex == 1) {
         _selectedDate = DateTime(_selectedDate.year, _selectedDate.month + direction, 1);
-      } else {
+      } else if (_selectedPeriodIndex == 2) {
         _selectedDate = DateTime(_selectedDate.year + direction, 1, 1);
       }
       _recalculateReport();
@@ -296,15 +322,18 @@ class _ExpenseReportState extends State<ExpenseReport> {
       return "${DateFormat('d MMM').format(startOfWeek)} – ${DateFormat('d MMM yyyy').format(endOfWeek)}";
     } else if (_selectedPeriodIndex == 1) {
       return DateFormat('MMMM yyyy').format(_selectedDate);
-    } else {
+    } else if (_selectedPeriodIndex == 2) {
       return DateFormat('yyyy').format(_selectedDate);
+    } else {
+      return "All time";
     }
   }
 
   String _getPeriodWord() {
     if (_selectedPeriodIndex == 0) return "week";
     if (_selectedPeriodIndex == 1) return "month";
-    return "year";
+    if (_selectedPeriodIndex == 2) return "year";
+    return "all time";
   }
 
   void _showMonthPickerSheet() {
@@ -323,7 +352,7 @@ class _ExpenseReportState extends State<ExpenseReport> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F172A) : stitchBgLight;
+    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -360,7 +389,7 @@ class _ExpenseReportState extends State<ExpenseReport> {
                           });
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: stitchGreen,
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
@@ -373,22 +402,32 @@ class _ExpenseReportState extends State<ExpenseReport> {
             }
 
             return RefreshIndicator(
-              color: stitchGreen,
+              color: AppColors.primary,
               onRefresh: () async {
                 await _loadData();
               },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Header Section (Cursive Title + Period Pill Toggle)
-                    _buildHeader(isDark),
+                    // Top Navigation Bar (‹ Book Name)
+                    _buildTopNav(isDark),
 
                     const SizedBox(height: 12),
 
-                    // Period Navigator
+                    // Editorial Header
+                    _buildHeader(isDark),
+
+                    const SizedBox(height: 14),
+
+                    // Period Underlined Tabs: Week | Month | Year | All time
+                    _buildPeriodTabs(isDark),
+
+                    const SizedBox(height: 14),
+
+                    // Period Date Navigator
                     ReportComponents.buildPeriodNavigator(
                       context: context,
                       isDark: isDark,
@@ -409,7 +448,7 @@ class _ExpenseReportState extends State<ExpenseReport> {
 
                     const SizedBox(height: 16),
 
-                    // 2. Total Spent Section
+                    // Total Spent Section
                     ReportComponents.buildTotalSpentSection(
                       isDark: isDark,
                       periodWord: _getPeriodWord(),
@@ -419,9 +458,16 @@ class _ExpenseReportState extends State<ExpenseReport> {
                       formatAmount: _formatAmount,
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
-                    // 3. Breakdown Section (Donut Chart + Category Bars)
+                    // Section 1: BY CATEGORY
+                    Text(
+                      "BY CATEGORY",
+                      style: AppTextTheme.sectionLabel.copyWith(
+                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     ReportComponents.buildBreakdownSection(
                       isDark: isDark,
                       categoryBreakdown: _categoryBreakdown,
@@ -431,9 +477,18 @@ class _ExpenseReportState extends State<ExpenseReport> {
                       formatAmount: _formatAmount,
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
-                    // 4. Income vs Spending Section (Paired Bar Chart)
+                    // Section 2: CASH FLOW
+                    Text(
+                      _selectedPeriodIndex == 0
+                          ? "CASH FLOW BY DAY"
+                          : (_selectedPeriodIndex == 1 ? "CASH FLOW BY WEEK" : "CASH FLOW"),
+                      style: AppTextTheme.sectionLabel.copyWith(
+                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     ReportComponents.buildIncomeVsSpendingCard(
                       isDark: isDark,
                       intervalData: _intervalData,
@@ -446,9 +501,9 @@ class _ExpenseReportState extends State<ExpenseReport> {
                       formatAmount: _formatAmount,
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
-                    // 5. Highlight Card (Cursive Insight)
+                    // Section 3: Highlight Quote Card
                     ReportComponents.buildHighlightCard(
                       isDark: isDark,
                       categoryBreakdown: _categoryBreakdown,
@@ -456,9 +511,16 @@ class _ExpenseReportState extends State<ExpenseReport> {
                       periodWord: _getPeriodWord(),
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 22),
 
-                    // 6. Overview Stats (Avg, Highest, Lowest)
+                    // Section 4: OVERVIEW STATS
+                    Text(
+                      "OVERVIEW STATS",
+                      style: AppTextTheme.sectionLabel.copyWith(
+                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     ReportComponents.buildOverviewStats(
                       isDark: isDark,
                       averageExpense: _averageExpense,
@@ -468,9 +530,9 @@ class _ExpenseReportState extends State<ExpenseReport> {
                       formatAmount: _formatAmount,
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 22),
 
-                    // 7. All Categories Breakdown List
+                    // Section 5: All Categories Breakdown List
                     ReportComponents.buildAllCategoriesSection(
                       isDark: isDark,
                       categoryBreakdown: _categoryBreakdown,
@@ -493,110 +555,137 @@ class _ExpenseReportState extends State<ExpenseReport> {
   }
 
   // ---------------------------------------------------------------------------
-  // Header Section
+  // Top Navigation Bar (‹ Book Name)
+  // ---------------------------------------------------------------------------
+  Widget _buildTopNav(bool isDark) {
+    final backLabel = widget.bookName != null && widget.bookName!.isNotEmpty
+        ? widget.bookName!
+        : "Books";
+
+    return GestureDetector(
+      onTap: () => Navigator.maybePop(context),
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.chevron_left_rounded,
+            size: 22,
+            color: isDark ? AppColors.primaryAccent : AppColors.primary,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            backLabel,
+            style: GoogleFonts.caveat(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              fontStyle: FontStyle.italic,
+              color: isDark ? AppColors.primaryAccent : AppColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Editorial Header
   // ---------------------------------------------------------------------------
   Widget _buildHeader(bool isDark) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (Navigator.canPop(context)) ...[
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.chevron_left_rounded,
-                    size: 26,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                  ),
-                ),
-              ),
-            ],
-            Text(
-              "Report",
-              style: GoogleFonts.caveat(
-                fontSize: 48,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.2,
-                color: isDark ? Colors.white : stitchDarkGreenText,
-                height: 1.0,
-              ),
-            ),
-          ],
-        ),
+    String cursiveSubtitle;
+    if (_selectedPeriodIndex == 0) {
+      cursiveSubtitle = "This week at a glance";
+    } else if (_selectedPeriodIndex == 1) {
+      cursiveSubtitle = "${DateFormat('MMMM').format(_selectedDate)} at a glance";
+    } else if (_selectedPeriodIndex == 2) {
+      cursiveSubtitle = "${DateFormat('yyyy').format(_selectedDate)} at a glance";
+    } else {
+      cursiveSubtitle = "All time at a glance";
+    }
 
-        // Toggle Pill: Week | Month | Year
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEDEDEA),
-            borderRadius: BorderRadius.circular(999),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          cursiveSubtitle,
+          style: GoogleFonts.caveat(
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            fontStyle: FontStyle.italic,
+            color: isDark ? AppColors.primaryAccent : AppColors.primary,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildPeriodPillButton("Week", 0, isDark),
-              _buildPeriodPillButton("Month", 1, isDark),
-              _buildPeriodPillButton("Year", 2, isDark),
-            ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          "Report",
+          style: GoogleFonts.newsreader(
+            fontSize: 34,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.5,
+            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+            height: 1.1,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildPeriodPillButton(String title, int index, bool isDark) {
+  // ---------------------------------------------------------------------------
+  // Period Underlined Tabs: Week | Month | Year | All time
+  // ---------------------------------------------------------------------------
+  Widget _buildPeriodTabs(bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            width: 0.8,
+          ),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildPeriodTab("Week", 0, isDark),
+          _buildPeriodTab("Month", 1, isDark),
+          _buildPeriodTab("Year", 2, isDark),
+          _buildPeriodTab("All time", 3, isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodTab(String label, int index, bool isDark) {
     final isSelected = _selectedPeriodIndex == index;
+    final activeColor = isDark ? AppColors.primaryAccent : AppColors.primary;
+    final inactiveColor = isDark ? AppColors.textMuted : AppColors.textSecondary;
+
     return GestureDetector(
       onTap: () => _onPeriodTabChanged(index),
       behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? const Color(0xFF34D399) : stitchGreen)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: (isDark ? const Color(0xFF34D399) : stitchGreen)
-                        .withValues(alpha: 0.3),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected
-                ? (isDark ? const Color(0xFF052E23) : Colors.white)
-                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? activeColor : inactiveColor,
+              ),
+            ),
           ),
-        ),
+          Container(
+            width: 24,
+            height: 2.5,
+            decoration: BoxDecoration(
+              color: isSelected ? activeColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
       ),
     );
   }

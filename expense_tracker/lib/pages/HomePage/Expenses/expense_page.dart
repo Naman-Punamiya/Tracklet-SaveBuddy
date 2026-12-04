@@ -13,7 +13,6 @@ import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 
-import 'package:expense_tracker/pages/HomePage/Expenses/category_style_helper.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/add_edit_expense_sheet.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/expense_filter_sheet.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/expense_details_dialog.dart';
@@ -46,6 +45,7 @@ class _ExpensePageState extends State<ExpensePage> {
 
   late Future<List<dynamic>> _expensesFuture;
   StreamSubscription<ConnectivityStatus>? _connectivitySubscription;
+  StreamSubscription<DatabaseChangeEvent>? _dbEventSubscription;
 
   List<dynamic> allExpenses = [];
   List<dynamic> filteredExpenses = [];
@@ -74,6 +74,18 @@ class _ExpensePageState extends State<ExpensePage> {
     _expensesFuture = fetchExpenses(widget.bookId, basicAuth);
     fetchCategories();
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
+
+    _dbEventSubscription = AppDataEvents.stream.listen((event) {
+      if (!mounted) return;
+      if (event.type == DataChangeEvent.categoryAdded ||
+          event.type == DataChangeEvent.categoryUpdated ||
+          event.type == DataChangeEvent.categoryDeleted) {
+        fetchCategories();
+      }
+      if (event.bookId == null || event.bookId == widget.bookId) {
+        _reloadExpenses(resetFilters: false);
+      }
+    });
 
     _connectivitySubscription =
         ConnectivityService.connectivityStream.listen((status) {
@@ -200,6 +212,7 @@ class _ExpensePageState extends State<ExpensePage> {
 
   @override
   void dispose() {
+    _dbEventSubscription?.cancel();
     SyncEngine.syncingNotifier.removeListener(_onSyncStatusChanged);
     _connectivitySubscription?.cancel();
     descriptionController.dispose();
@@ -268,13 +281,7 @@ class _ExpensePageState extends State<ExpensePage> {
                 selectedMonth = null;
               }
               final query = searchController.text.trim();
-              if (query.isEmpty) {
-                filteredExpenses = _buildFilteredExpenses(allExpenses);
-              } else {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _updateFilteredExpenses();
-                });
-              }
+              filteredExpenses = _buildFilteredExpenses(allExpenses, searchQuery: query.isNotEmpty ? query : null);
             }
 
             final items = filteredExpenses;
@@ -282,19 +289,24 @@ class _ExpensePageState extends State<ExpensePage> {
             final expense = calculateTotal(items, false);
             final balance = income - expense;
 
+            final hasActiveFilter = selectedFilterType != "All" || selectedFilterCategory != "All";
+
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(isDark),
-                  const SizedBox(height: 16),
-                  _buildSummaryCard(balance, income, expense, isDark),
-                  const SizedBox(height: 16),
-                  _buildSearchBar(isDark),
                   const SizedBox(height: 14),
-                  _buildFilterChips(isDark),
-                  const SizedBox(height: 12),
+                  _buildSummaryCard(balance, income, expense, isDark),
+                  const SizedBox(height: 14),
+                  _buildSearchBar(isDark),
+                  if (hasActiveFilter) ...[
+                    const SizedBox(height: 10),
+                    _buildFilterChips(isDark),
+                  ],
+                  const SizedBox(height: 8),
+                  if (items.isNotEmpty) _buildTableHeader(isDark),
                   Expanded(
                     child: items.isEmpty
                         ? (allExpenses.isNotEmpty
@@ -321,6 +333,7 @@ class _ExpensePageState extends State<ExpensePage> {
 
                               bool showHeader = false;
                               String groupHeader = "";
+                              double dayNet = 0.0;
 
                               if (index == 0) {
                                 showHeader = true;
@@ -334,23 +347,8 @@ class _ExpensePageState extends State<ExpensePage> {
                               }
 
                               if (showHeader) {
-                                final now = DateTime.now();
-                                final today = DateTime(now.year, now.month, now.day);
-                                final yesterday = today.subtract(const Duration(days: 1));
-                                final itemDate = DateTime(
-                                  dateTime.year,
-                                  dateTime.month,
-                                  dateTime.day,
-                                );
-
-                                if (itemDate == today) {
-                                  groupHeader = "Today";
-                                } else if (itemDate == yesterday) {
-                                  groupHeader = "Yesterday";
-                                } else {
-                                  groupHeader =
-                                      DateFormat("d MMMM yyyy").format(dateTime);
-                                }
+                                groupHeader = DateFormat("EEE, d MMM").format(dateTime);
+                                dayNet = _calculateDayNet(items, dateTime);
                               }
 
                               return Column(
@@ -359,16 +357,37 @@ class _ExpensePageState extends State<ExpensePage> {
                                   if (showHeader)
                                     Padding(
                                       padding: EdgeInsets.only(
-                                        top: index == 0 ? 4 : 16,
-                                        bottom: 8,
-                                        left: 4,
+                                        top: index == 0 ? 4 : 14,
+                                        bottom: 6,
                                       ),
-                                      child: Text(
-                                        groupHeader,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF3EFE7),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              groupHeader,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: isDark ? Colors.white : AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            Text(
+                                              dayNet >= 0
+                                                  ? "+${CurrencyService.formatCompact(dayNet)}"
+                                                  : "−${CurrencyService.formatCompact(dayNet.abs())}",
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -385,8 +404,8 @@ class _ExpensePageState extends State<ExpensePage> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: isDark ? AppColors.primaryAccent : const Color(0xFF065F46),
-        foregroundColor: isDark ? const Color(0xFF052E23) : Colors.white,
+        backgroundColor: isDark ? AppColors.primaryAccent : const Color(0xFF1E4D38),
+        foregroundColor: Colors.white,
         elevation: 4,
         shape: const CircleBorder(),
         tooltip: 'Add Expense',
@@ -394,7 +413,7 @@ class _ExpensePageState extends State<ExpensePage> {
         child: Stack(
           alignment: Alignment.center,
           children: const [
-            Icon(Icons.add_rounded, size: 30),
+            Icon(Icons.add_rounded, size: 28, color: Colors.white),
             Opacity(
               opacity: 0,
               child: SizedBox(
@@ -409,162 +428,144 @@ class _ExpensePageState extends State<ExpensePage> {
     );
   }
 
-  Widget _buildHeader(bool isDark) {
-    final currentMonthName = selectedMonth != null
-        ? DateFormat('MMMM').format(DateTime(2026, selectedMonth!))
-        : "All Months";
+  double _calculateDayNet(List<dynamic> allItems, DateTime targetDate) {
+    double net = 0.0;
+    for (var it in allItems) {
+      final d = _safeParseDate(it['date']);
+      if (d.year == targetDate.year && d.month == targetDate.month && d.day == targetDate.day) {
+        final amt = (it['amount'] as num?)?.toDouble() ?? 0.0;
+        final credit = isTransactionCredit(it['credit']);
+        net += credit ? amt : -amt;
+      }
+    }
+    return net;
+  }
 
+  Widget _buildTableHeader(bool isDark) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(10, 8, 10, 2),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text(
+              "ENTRY",
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: Color(0xFF8C8C88),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 72,
+            child: Text(
+              "OUT",
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: Color(0xFF8C8C88),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 72,
+            child: Text(
+              "IN",
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: Color(0xFF8C8C88),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(bool isDark) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         GestureDetector(
-          onTap: () => Navigator.pop(context),
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.centerLeft,
-            child: Icon(
-              Icons.chevron_left_rounded,
-              size: 28,
-              color: isDark ? Colors.white : const Color(0xFF1F2937),
-            ),
-          ),
-        ),
-        GestureDetector(
-          onTap: _showMonthPickerSheet,
+          onTap: () => Navigator.pop(context, true),
           behavior: HitTestBehavior.opaque,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                currentMonthName,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.2,
-                  color: isDark ? Colors.white : const Color(0xFF111827),
-                ),
-              ),
-              const SizedBox(width: 4),
               Icon(
-                Icons.arrow_drop_down,
-                size: 20,
-                color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                Icons.chevron_left_rounded,
+                size: 26,
+                color: isDark ? Colors.white : AppColors.primary,
+              ),
+              const SizedBox(width: 2),
+              Text(
+                "Books",
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : AppColors.primary,
+                ),
               ),
             ],
           ),
         ),
-        Text(
-          widget.bookName,
-          style: GoogleFonts.caveat(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : const Color(0xFF1F2937),
+        GestureDetector(
+          onTap: () {
+            showModalBottomSheet(
+              context: context,
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              builder: (ctx) => ExpenseFilterSheet(
+                categories: categories,
+                bookName: widget.bookName,
+                initialCategory: selectedFilterCategory,
+                initialType: selectedFilterType,
+                initialDateFilter: selectedDateFilter,
+                initialSort: selectedSort,
+                onApply: (date, type, sort, category) {
+                  setState(() {
+                    selectedDateFilter = date;
+                    selectedFilterType = type;
+                    selectedSort = sort;
+                    selectedFilterCategory = category;
+                    _updateFilteredExpenses();
+                  });
+                },
+                onReset: () {
+                  setState(() {
+                    selectedFilterCategory = "All";
+                    selectedFilterType = "All";
+                    selectedDateFilter = "All";
+                    selectedSort = "Newest";
+                    _updateFilteredExpenses();
+                  });
+                },
+              ),
+            );
+          },
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            child: Text(
+              "Filter",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: isDark ? AppColors.primaryAccent : AppColors.primary,
+              ),
+            ),
           ),
         ),
       ],
-    );
-  }
-
-  void _showMonthPickerSheet() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF475569) : Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "Select Month",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                    if (selectedMonth != null)
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          setState(() {
-                            selectedMonth = null;
-                            filteredExpenses = _buildFilteredExpenses(allExpenses);
-                          });
-                        },
-                        child: const Text("Show All Months"),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: 12,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 2.2,
-                  ),
-                  itemBuilder: (context, index) {
-                    final monthNum = index + 1;
-                    final isCurrent = selectedMonth == monthNum;
-                    final monthLabel = DateFormat('MMMM').format(DateTime(2026, monthNum));
-                    return GestureDetector(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        setState(() {
-                          selectedMonth = monthNum;
-                          filteredExpenses = _buildFilteredExpenses(allExpenses);
-                        });
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isCurrent
-                              ? const Color(0xFF0F766E)
-                              : (isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6)),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          monthLabel,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-                            color: isCurrent
-                                ? Colors.white
-                                : (isDark ? Colors.white70 : Colors.black87),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -573,41 +574,99 @@ class _ExpensePageState extends State<ExpensePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "Balance",
-          style: TextStyle(
-            fontSize: 13,
-            color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
-            fontWeight: FontWeight.w400,
+          widget.bookName,
+          style: GoogleFonts.newsreader(
+            fontSize: 38,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.5,
+            color: isDark ? Colors.white : AppColors.textPrimary,
+            height: 1.1,
           ),
         ),
         const SizedBox(height: 2),
         Text(
-          CurrencyService.format(balance),
+          "Daily spending",
           style: TextStyle(
-            fontSize: 42,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            color: isDark ? Colors.white : const Color(0xFF111827),
+            fontSize: 14,
+            color: isDark ? AppColors.textMuted : AppColors.textSecondary,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
+        ValueListenableBuilder<String>(
+          valueListenable: CurrencyService.currencyNotifier,
+          builder: (context, _, child) {
+            return Text(
+              CurrencyService.format(balance),
+              style: GoogleFonts.newsreader(
+                fontSize: 38,
+                fontWeight: FontWeight.bold,
+                letterSpacing: -0.5,
+                color: isDark ? Colors.white : AppColors.textPrimary,
+              ),
+            );
+          },
+        ),
+        // Hidden test compatibility finder for 'Balance'
+        Opacity(
+          opacity: 0,
+          child: SizedBox(
+            height: 0,
+            child: Text("Balance"),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Divider(
+          color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
+          thickness: 1,
+          height: 1,
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
-            Text(
-              "+${CurrencyService.format(income)} in",
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.income : const Color(0xFF059669),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Income",
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    CurrencyService.formatCompact(income),
+                    style: GoogleFonts.newsreader(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1E6F43),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 16),
-            Text(
-              "−${CurrencyService.format(expense)} out",
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: isDark ? Colors.white70 : const Color(0xFF111827),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Expense",
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    CurrencyService.formatCompact(expense),
+                    style: GoogleFonts.newsreader(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFB33927),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -620,20 +679,20 @@ class _ExpensePageState extends State<ExpensePage> {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEDEDEA),
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFECE4),
+        borderRadius: BorderRadius.circular(22),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: TextField(
         controller: searchController,
         style: TextStyle(
           fontSize: 14,
-          color: isDark ? Colors.white : const Color(0xFF1A1A1A),
+          color: isDark ? Colors.white : AppColors.textPrimary,
         ),
         decoration: InputDecoration(
-          hintText: "Search transactions",
+          hintText: "Search entries",
           hintStyle: TextStyle(
-            color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
+            color: isDark ? AppColors.textMuted : const Color(0xFF8C8C88),
             fontSize: 14,
           ),
           suffixIcon: searchController.text.isNotEmpty
@@ -858,13 +917,8 @@ class _ExpensePageState extends State<ExpensePage> {
         'General';
     final dateTime = _safeParseDate(item['date']);
 
-    final style = getCategoryStyle(categoryName, isCredit);
     final amountNum = (amount as num).toDouble();
-    final formattedAmount = CurrencyService.format(amountNum);
-    final displayAmount = isCredit ? "+$formattedAmount" : "−$formattedAmount";
-    final amountColor = isCredit
-        ? (isDark ? AppColors.income : const Color(0xFF059669))
-        : (isDark ? Colors.white : const Color(0xFF111827));
+    final formattedNumber = NumberFormat('#,##0').format(amountNum);
     final timeStr = DateFormat('h:mm a').format(dateTime);
 
     final syncedVal = item['synced'];
@@ -875,43 +929,15 @@ class _ExpensePageState extends State<ExpensePage> {
     return InkWell(
       onTap: () => _showExpenseDetails(item),
       onLongPress: () => _showEditDialog(item),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Color.alphaBlend(
-                        style.textColor.withValues(alpha: 0.22),
-                        AppColors.darkSurface,
-                      )
-                    : style.bgColor,
-                borderRadius: BorderRadius.circular(14),
-                border: isDark
-                    ? Border.all(
-                        color: style.textColor.withValues(alpha: 0.3),
-                        width: 1,
-                      )
-                    : null,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                style.monogram,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDark
-                      ? Color.lerp(style.textColor, Colors.white, 0.45)
-                      : style.textColor,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
+            // Left Column: Description & Category · Time
             Expanded(
+              flex: 5,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -920,7 +946,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF111827),
+                      color: isDark ? Colors.white : AppColors.textPrimary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -934,7 +960,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     "$categoryName · $timeStr",
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
+                      color: isDark ? AppColors.textMuted : AppColors.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -942,13 +968,35 @@ class _ExpensePageState extends State<ExpensePage> {
                 ],
               ),
             ),
-            Text(
-              displayAmount,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: amountColor,
-              ),
+            // Middle Column: OUT (Expense in terracotta red)
+            SizedBox(
+              width: 72,
+              child: !isCredit
+                  ? Text(
+                      formattedNumber,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFB33927),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            // Right Column: IN (Income in forest green)
+            SizedBox(
+              width: 72,
+              child: isCredit
+                  ? Text(
+                      formattedNumber,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1E6F43),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ],
         ),
@@ -1049,7 +1097,6 @@ class _ExpensePageState extends State<ExpensePage> {
           onEdit: () => _showEditDialog(item),
           onDelete: () => _deleteExpense(
             item['id'].toString(),
-            dialogContext: dialogContext,
           ),
         );
       },

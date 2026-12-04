@@ -9,6 +9,7 @@ import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:expense_tracker/services/notification_service.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -403,45 +404,150 @@ class SettingDialogs {
     required Future<void> Function(String newCurrency) onCurrencySelected,
   }) {
     final currencies = [
-      "INR (₹)",
-      "USD (\$)",
-      "EUR (€)",
-      "GBP (£)",
-      "CAD (\$)",
-      "AUD (\$)",
+      {"label": "Indian Rupee · ₹", "code": "INR (₹)"},
+      {"label": "US Dollar · \$", "code": "USD (\$)"},
+      {"label": "Euro · €", "code": "EUR (€)"},
+      {"label": "British Pound · £", "code": "GBP (£)"},
+      {"label": "Canadian Dollar · \$", "code": "CAD (\$)"},
+      {"label": "Australian Dollar · \$", "code": "AUD (\$)"},
     ];
 
-    showDialog(
+    String tempCurrency = selectedCurrency;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
-        title: const Text("Select Currency", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: currencies.length,
-            itemBuilder: (context, index) {
-              final curr = currencies[index];
-              final isSelected = selectedCurrency == curr;
-              return ListTile(
-                title: Text(curr, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                trailing: isSelected
-                    ? Icon(Icons.check_rounded, color: context.appPrimary)
-                    : null,
-                onTap: () async {
-                  await onCurrencySelected(curr);
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setString('user_currency', curr);
-                  CurrencyService.currencyNotifier.value = curr;
-                  if (!dialogContext.mounted) return;
-                  Navigator.pop(dialogContext);
-                },
-              );
-            },
-          ),
-        ),
+      backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFFBF9F5),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (bottomSheetContext) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Currency",
+                      style: GoogleFonts.newsreader(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      "Used for every amount in the app",
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ...currencies.map((c) {
+                      final isSel = tempCurrency == c["code"] || tempCurrency == c["label"];
+                      return InkWell(
+                        onTap: () {
+                          setSheetState(() {
+                            tempCurrency = c["code"]!;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10.0),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isSel ? AppColors.primary : const Color(0xFFCBD5E1),
+                                    width: 2,
+                                  ),
+                                ),
+                                child: isSel
+                                    ? Center(
+                                        child: Container(
+                                          width: 10,
+                                          height: 10,
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(width: 14),
+                              Text(
+                                c["label"]!,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                                  color: isDark ? Colors.white : AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(bottomSheetContext),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: isDark ? Colors.white70 : const Color(0xFF6B7280),
+                              side: BorderSide(
+                                color: isDark ? const Color(0xFF334155) : const Color(0xFFD6CFC7),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            child: const Text("Cancel"),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              await onCurrencySelected(tempCurrency);
+                              final prefs = await SharedPreferences.getInstance();
+                              await prefs.setString('user_currency', tempCurrency);
+                              CurrencyService.currencyNotifier.value = tempCurrency;
+                              if (!bottomSheetContext.mounted) return;
+                              Navigator.pop(bottomSheetContext);
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              elevation: 0,
+                            ),
+                            child: const Text("Apply", style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

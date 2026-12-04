@@ -39,6 +39,7 @@ class _BookInsideHomePageState extends State<BookInsideHomePage> {
         bookId: widget.bookId,
         email: widget.email,
         password: widget.password,
+        bookName: widget.bookName,
       ),
     ];
   }
@@ -47,16 +48,20 @@ class _BookInsideHomePageState extends State<BookInsideHomePage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final navBg = isDark ? AppColors.darkSurface : AppColors.lightBackground;
+    final activeColor = isDark ? AppColors.primaryAccent : const Color(0xFF065F46);
+    final inactiveColor = isDark ? AppColors.textMuted : const Color(0xFF6B7280);
+
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFFAF8F3),
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
       body: pages[currentIndex],
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
+          color: navBg,
           border: Border(
             top: BorderSide(
-              color: isDark ? const Color(0xFF334155) : const Color(0xFFF3F4F6),
-              width: 0.5,
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              width: 0.6,
             ),
           ),
         ),
@@ -64,11 +69,9 @@ class _BookInsideHomePageState extends State<BookInsideHomePage> {
           child: BottomNavigationBar(
             currentIndex: currentIndex,
             elevation: 0,
-            backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-            selectedItemColor:
-                isDark ? AppColors.primaryAccent : const Color(0xFF065F46),
-            unselectedItemColor:
-                isDark ? AppColors.textMuted : const Color(0xFF6B7280),
+            backgroundColor: navBg,
+            selectedItemColor: activeColor,
+            unselectedItemColor: inactiveColor,
             selectedFontSize: 12,
             unselectedFontSize: 12,
             selectedLabelStyle: const TextStyle(
@@ -85,26 +88,70 @@ class _BookInsideHomePageState extends State<BookInsideHomePage> {
                 currentIndex = index;
               });
             },
-            items: const [
+            items: [
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.receipt_long_rounded, size: 22),
+                icon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.receipt_long_rounded, size: 22),
+                  ],
                 ),
-                activeIcon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.receipt_long_rounded, size: 22),
+                activeIcon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.receipt_long_rounded, size: 22),
+                  ],
                 ),
                 label: "Expenses",
               ),
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.bar_chart_rounded, size: 22),
+                icon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.bar_chart_rounded, size: 22),
+                  ],
                 ),
-                activeIcon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.bar_chart_rounded, size: 22),
+                activeIcon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.bar_chart_rounded, size: 22),
+                  ],
                 ),
                 label: "Report",
               ),

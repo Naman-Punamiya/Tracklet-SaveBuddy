@@ -106,5 +106,42 @@ void main() {
       expect(find.text('1 Investments'), findsOneWidget);
       expect(find.text('Investment added successfully.'), findsOneWidget);
     });
+
+    testWidgets('when Other category is selected, category is taken same as investment name', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: InvestmentPage(email: 'user@test.com', password: 'password'),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add Investment'));
+      await tester.pumpAndSettle();
+
+      final dialogFields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(dialogFields.at(0), 'Vintage Gold Coin');
+
+      // Select 'Other' from dropdown
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(dialogFields.at(1), '25000');
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
+      for (int i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      // Title must be Vintage Gold Coin
+      expect(find.text('Vintage Gold Coin'), findsWidgets);
+      // Category must be Vintage Gold Coin (not Gold!), and shown in the legend
+      expect(find.textContaining('Vintage Gold Coin ·'), findsWidgets);
+    });
   });
 }

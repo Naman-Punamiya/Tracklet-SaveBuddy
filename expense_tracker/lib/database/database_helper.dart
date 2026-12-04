@@ -226,16 +226,18 @@ class DatabaseHelper {
 
   Future<int> insertLocalBook(Map<String, dynamic> book) async {
     final db = await database;
+    final cleanBook = Map<String, dynamic>.from(book)..remove('balance');
     return await db.insert(
       'books',
-      book,
+      cleanBook,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
   Future<int> updateLocalBook(int localId, Map<String, dynamic> book) async {
     final db = await database;
-    return await db.update('books', book, where: 'id = ?', whereArgs: [localId]);
+    final cleanBook = Map<String, dynamic>.from(book)..remove('balance');
+    return await db.update('books', cleanBook, where: 'id = ?', whereArgs: [localId]);
   }
 
   Future<int> deleteLocalBook(int localId) async {
@@ -257,25 +259,65 @@ class DatabaseHelper {
     return list.isNotEmpty ? list.first : null;
   }
 
+
+  Future<double> getBookBalance(int localBookId) async {
+    final db = await database;
+    final result = await db.rawQuery('''
+      SELECT COALESCE(SUM(CASE WHEN credit = 1 THEN amount ELSE -amount END), 0.0) as balance
+      FROM expenses
+      WHERE book_id = ?
+    ''', [localBookId]);
+    if (result.isNotEmpty) {
+      return (result.first['balance'] as num?)?.toDouble() ?? 0.0;
+    }
+    return 0.0;
+  }
+
+  Future<double> getTotalBalance() async {
+    final db = await database;
+    final result = await db.rawQuery('''
+      SELECT COALESCE(SUM(CASE WHEN e.credit = 1 THEN e.amount ELSE -e.amount END), 0.0) as total
+      FROM expenses e
+      JOIN books b ON e.book_id = b.id
+      WHERE b.archived = 0
+    ''');
+    if (result.isNotEmpty) {
+      return (result.first['total'] as num?)?.toDouble() ?? 0.0;
+    }
+    return 0.0;
+  }
+
   Future<List<Map<String, dynamic>>> getLocalBooks({required int archived}) async {
     final db = await database;
     if (archived == 1) {
       return await db.rawQuery('''
-        SELECT * FROM books 
-        WHERE archived = 1 
+        SELECT b.*,
+          COALESCE(SUM(CASE WHEN e.credit = 1 THEN e.amount ELSE -e.amount END), 0.0) as balance
+        FROM books b
+        LEFT JOIN expenses e ON e.book_id = b.id
+        WHERE b.archived = 1 
           AND NOT (
-            server_id IS NULL 
+            b.server_id IS NULL 
             AND (
-              (name = '2023 Personal Expenses' AND (subtitle = 'JAN 2023 - DEC 2023' OR subtitle IS NULL OR subtitle = '')) OR
-              (name = 'Freelance Q4 2022' AND (subtitle = 'OCT 2022 - DEC 2022' OR subtitle IS NULL OR subtitle = '')) OR
-              (name = 'Home Renovation Fund' AND (subtitle = 'MAR 2021 - DEC 2021' OR subtitle IS NULL OR subtitle = ''))
+              (b.name = '2023 Personal Expenses' AND (b.subtitle = 'JAN 2023 - DEC 2023' OR b.subtitle IS NULL OR b.subtitle = '')) OR
+              (b.name = 'Freelance Q4 2022' AND (b.subtitle = 'OCT 2022 - DEC 2022' OR b.subtitle IS NULL OR b.subtitle = '')) OR
+              (b.name = 'Home Renovation Fund' AND (b.subtitle = 'MAR 2021 - DEC 2021' OR b.subtitle IS NULL OR b.subtitle = ''))
             )
-            AND id NOT IN (SELECT DISTINCT book_id FROM expenses WHERE book_id IS NOT NULL)
+            AND b.id NOT IN (SELECT DISTINCT book_id FROM expenses WHERE book_id IS NOT NULL)
           )
-        ORDER BY created_at DESC
+        GROUP BY b.id
+        ORDER BY b.created_at DESC
       ''');
     }
-    return await db.query('books', where: 'archived = ?', whereArgs: [archived], orderBy: 'created_at DESC');
+    return await db.rawQuery('''
+      SELECT b.*,
+        COALESCE(SUM(CASE WHEN e.credit = 1 THEN e.amount ELSE -e.amount END), 0.0) as balance
+      FROM books b
+      LEFT JOIN expenses e ON e.book_id = b.id
+      WHERE b.archived = ?
+      GROUP BY b.id
+      ORDER BY b.created_at DESC
+    ''', [archived]);
   }
 
   Future<List<Map<String, dynamic>>> searchLocalBooks(String query, int archived) async {
@@ -283,27 +325,34 @@ class DatabaseHelper {
     final trimmed = query.trim();
     if (archived == 1) {
       return await db.rawQuery('''
-        SELECT * FROM books 
-        WHERE archived = 1 
-          AND (name LIKE ? OR subtitle LIKE ?)
+        SELECT b.*,
+          COALESCE(SUM(CASE WHEN e.credit = 1 THEN e.amount ELSE -e.amount END), 0.0) as balance
+        FROM books b
+        LEFT JOIN expenses e ON e.book_id = b.id
+        WHERE b.archived = 1 
+          AND (b.name LIKE ? OR b.subtitle LIKE ?)
           AND NOT (
-            server_id IS NULL 
+            b.server_id IS NULL 
             AND (
-              (name = '2023 Personal Expenses' AND (subtitle = 'JAN 2023 - DEC 2023' OR subtitle IS NULL OR subtitle = '')) OR
-              (name = 'Freelance Q4 2022' AND (subtitle = 'OCT 2022 - DEC 2022' OR subtitle IS NULL OR subtitle = '')) OR
-              (name = 'Home Renovation Fund' AND (subtitle = 'MAR 2021 - DEC 2021' OR subtitle IS NULL OR subtitle = ''))
+              (b.name = '2023 Personal Expenses' AND (b.subtitle = 'JAN 2023 - DEC 2023' OR b.subtitle IS NULL OR b.subtitle = '')) OR
+              (b.name = 'Freelance Q4 2022' AND (b.subtitle = 'OCT 2022 - DEC 2022' OR b.subtitle IS NULL OR b.subtitle = '')) OR
+              (b.name = 'Home Renovation Fund' AND (b.subtitle = 'MAR 2021 - DEC 2021' OR b.subtitle IS NULL OR b.subtitle = ''))
             )
-            AND id NOT IN (SELECT DISTINCT book_id FROM expenses WHERE book_id IS NOT NULL)
+            AND b.id NOT IN (SELECT DISTINCT book_id FROM expenses WHERE book_id IS NOT NULL)
           )
-        ORDER BY created_at DESC
+        GROUP BY b.id
+        ORDER BY b.created_at DESC
       ''', ['%$trimmed%', '%$trimmed%']);
     }
-    return await db.query(
-      'books',
-      where: 'archived = ? AND (name LIKE ? OR subtitle LIKE ?)',
-      whereArgs: [archived, '%$trimmed%', '%$trimmed%'],
-      orderBy: 'created_at DESC'
-    );
+    return await db.rawQuery('''
+      SELECT b.*,
+        COALESCE(SUM(CASE WHEN e.credit = 1 THEN e.amount ELSE -e.amount END), 0.0) as balance
+      FROM books b
+      LEFT JOIN expenses e ON e.book_id = b.id
+      WHERE b.archived = ? AND (b.name LIKE ? OR b.subtitle LIKE ?)
+      GROUP BY b.id
+      ORDER BY b.created_at DESC
+    ''', [archived, '%$trimmed%', '%$trimmed%']);
   }
 
   /// Removes preloaded/default system-generated books from the archived state.
@@ -344,6 +393,8 @@ class DatabaseHelper {
 
   Future<int> deleteLocalCategory(int localId) async {
     final db = await database;
+    // Set category_id to NULL on any expenses referencing this category
+    await db.update('expenses', {'category_id': null}, where: 'category_id = ?', whereArgs: [localId]);
     return await db.delete('categories', where: 'id = ?', whereArgs: [localId]);
   }
 
@@ -358,6 +409,7 @@ class DatabaseHelper {
     final list = await db.query('categories', where: 'server_id = ?', whereArgs: [serverId]);
     return list.isNotEmpty ? list.first : null;
   }
+
 
   Future<Map<String, dynamic>?> getLocalCategoryByName(String name) async {
     final db = await database;
@@ -391,6 +443,9 @@ class DatabaseHelper {
       {'name': 'Investment', 'icon': 'Investment', 'color': '#000000'},
       {'name': 'Receipt', 'icon': 'Receipt', 'color': '#000000'},
       {'name': 'Other', 'icon': 'More', 'color': '#000000'},
+      {'name': 'Cash', 'icon': 'Money', 'color': '#000000'},
+      {'name': 'UPI', 'icon': 'Receipt', 'color': '#000000'},
+      {'name': 'Bank', 'icon': 'Investment', 'color': '#000000'},
     ];
 
     for (final cat in defaultCategories) {
@@ -413,6 +468,33 @@ class DatabaseHelper {
     final db = await database;
     final trimmed = query.trim();
     return await db.query('categories', where: 'name LIKE ?', whereArgs: ['%$trimmed%'], orderBy: 'name ASC');
+  }
+
+  Future<Map<String, dynamic>> getOrCreateCategoryByName(String name, {String icon = 'Receipt'}) async {
+    final db = await database;
+    final trimmed = name.trim();
+    final list = await db.query('categories', where: 'LOWER(name) = ?', whereArgs: [trimmed.toLowerCase()]);
+    if (list.isNotEmpty) {
+      return list.first;
+    }
+    final nowStr = DateTime.now().toIso8601String();
+    final id = await db.insert('categories', {
+      'name': trimmed,
+      'icon': icon,
+      'color': '#000000',
+      'created_at': nowStr,
+      'updated_at': nowStr,
+      'synced': 1,
+    });
+    return {
+      'id': id,
+      'name': trimmed,
+      'icon': icon,
+      'color': '#000000',
+      'created_at': nowStr,
+      'updated_at': nowStr,
+      'synced': 1,
+    };
   }
 
   // ==========================================
@@ -454,6 +536,7 @@ class DatabaseHelper {
     final list = await db.query('expenses', where: 'server_id = ?', whereArgs: [serverId]);
     return list.isNotEmpty ? list.first : null;
   }
+
 
   Future<List<Map<String, dynamic>>> getLocalExpensesByBook(int localBookId) async {
     final db = await database;
@@ -514,6 +597,7 @@ class DatabaseHelper {
     final list = await db.query('investments', where: 'server_id = ?', whereArgs: [serverId]);
     return list.isNotEmpty ? list.first : null;
   }
+
 
   Future<List<Map<String, dynamic>>> getLocalInvestments() async {
     final db = await database;

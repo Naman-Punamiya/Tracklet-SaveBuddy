@@ -1,7 +1,61 @@
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-abstract class AppTextTheme {  static const TextStyle displayLarge = TextStyle(
+abstract class AppTextTheme {
+  // Editorial Serif Headlines
+  static TextStyle editorialTitle({
+    double fontSize = 38,
+    FontWeight fontWeight = FontWeight.bold,
+    Color? color,
+  }) {
+    return GoogleFonts.newsreader(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color ?? AppColors.textPrimary,
+      letterSpacing: -0.5,
+      height: 1.15,
+    );
+  }
+
+  // Cursive / Script Subtitles ("Your ledgers", "Your journal", "Kept safe")
+  static TextStyle scriptSubtitle({
+    double fontSize = 18,
+    Color? color,
+  }) {
+    return GoogleFonts.caveat(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w600,
+      fontStyle: FontStyle.italic,
+      color: color ?? AppColors.primary,
+      letterSpacing: 0.2,
+    );
+  }
+
+  // Serif Amount Display (Big currency numbers)
+  static TextStyle editorialAmount({
+    double fontSize = 38,
+    FontWeight fontWeight = FontWeight.bold,
+    Color? color,
+    double letterSpacing = -0.5,
+  }) {
+    return GoogleFonts.newsreader(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color ?? AppColors.textPrimary,
+      letterSpacing: letterSpacing,
+    );
+  }
+
+  // Uppercase Category / Section Headers ("ACTIVE · 3", "BY CATEGORY")
+  static const TextStyle sectionLabel = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 2.0,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle displayLarge = TextStyle(
     fontSize: 30,
     fontWeight: FontWeight.bold,
     color: AppColors.textPrimary,

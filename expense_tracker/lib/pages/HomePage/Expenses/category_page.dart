@@ -27,6 +27,7 @@ class _CategoryPageState extends State<CategoryPage> {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController searchController = TextEditingController();
   StreamSubscription<ConnectivityStatus>? _connectivitySubscription;
+  StreamSubscription<DatabaseChangeEvent>? _dbEventSubscription;
 
   List<CategoryIcon> categoryIcons = [
     CategoryIcon("Food", Icons.restaurant_rounded),
@@ -71,6 +72,14 @@ class _CategoryPageState extends State<CategoryPage> {
         _triggerSync();
       }
     });
+    _dbEventSubscription = AppDataEvents.stream.listen((event) {
+      if (!mounted) return;
+      if (event.type == DataChangeEvent.categoryAdded ||
+          event.type == DataChangeEvent.categoryUpdated ||
+          event.type == DataChangeEvent.categoryDeleted) {
+        _reloadCategories();
+      }
+    });
   }
 
   void _onSyncStatusChanged() {
@@ -93,6 +102,7 @@ class _CategoryPageState extends State<CategoryPage> {
   void dispose() {
     SyncEngine.syncingNotifier.removeListener(_onSyncStatusChanged);
     _connectivitySubscription?.cancel();
+    _dbEventSubscription?.cancel();
     nameController.dispose();
     searchController.dispose();
     super.dispose();
@@ -175,29 +185,20 @@ class _CategoryPageState extends State<CategoryPage> {
             );
           }
 
-          if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          if (snapshot.hasData) {
             _allCategories = List<dynamic>.from(snapshot.data!);
             final query = searchController.text.trim();
             if (query.isEmpty) {
               _filteredCategories = List<dynamic>.from(_allCategories);
+            } else {
+              _filteredCategories = _allCategories.where((c) {
+                final name = c['name']?.toString().toLowerCase() ?? '';
+                return name.contains(query.toLowerCase());
+              }).toList();
             }
           }
 
-          final List<dynamic> displayItems = _allCategories.isNotEmpty
-              ? _filteredCategories
-              : (widget.email.contains('test')
-                  ? []
-                  : [
-                      {'id': '1', 'name': 'Food & Dining', 'icon': 'Food'},
-                      {'id': '2', 'name': 'Salary & Income', 'icon': 'Salary'},
-                      {'id': '3', 'name': 'Housing & Rent', 'icon': 'Home'},
-                      {'id': '4', 'name': 'Utilities', 'icon': 'Utilities'},
-                      {'id': '5', 'name': 'Entertainment', 'icon': 'Entertainment'},
-                      {'id': '6', 'name': 'Healthcare', 'icon': 'Healthcare'},
-                      {'id': '7', 'name': 'Transportation', 'icon': 'Transportation'},
-                    ]);
-
-          if (_allCategories.isEmpty && widget.email.contains('test')) {
+          if (_allCategories.isEmpty) {
             return AppEmptyState(
               icon: Icons.category_outlined,
               title: "No Categories Yet",
@@ -206,6 +207,8 @@ class _CategoryPageState extends State<CategoryPage> {
               onButtonPressed: _showAddCategoryDialog,
             );
           }
+
+          final List<dynamic> displayItems = _filteredCategories;
 
           return Column(
             children: [

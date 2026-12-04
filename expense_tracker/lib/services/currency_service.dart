@@ -18,15 +18,19 @@ class CurrencyService {
 
   static String format(num amount) {
     final double doubleVal = amount.toDouble();
-    final formattedNum = NumberFormat('#,##0.00').format(doubleVal);
-    return '$symbol$formattedNum';
+    final bool isNegative = doubleVal < 0;
+    final double absVal = doubleVal.abs();
+    final formattedNum = NumberFormat('#,##0.00').format(absVal);
+    return '${isNegative ? '-' : ''}$symbol$formattedNum';
   }
 
   static String formatCompact(num amount) {
     final double doubleVal = amount.toDouble();
-    final bool hasDecimals = (doubleVal % 1) != 0;
+    final bool isNegative = doubleVal < 0;
+    final double absVal = doubleVal.abs();
+    final bool hasDecimals = (absVal % 1) != 0;
     final String pattern = hasDecimals ? '#,##0.00' : '#,##0';
-    final formattedNum = NumberFormat(pattern).format(doubleVal);
-    return '$symbol$formattedNum';
+    final formattedNum = NumberFormat(pattern).format(absVal);
+    return '${isNegative ? '-' : ''}$symbol$formattedNum';
   }
 }

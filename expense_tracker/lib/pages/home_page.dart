@@ -65,18 +65,20 @@ class _HomePageState extends State<HomePage> {
       SettingPage(email: widget.email, password: widget.password),
     ];
 
+    final navBg = isDark ? AppColors.darkSurface : const Color(0xFFF0EDE4);
+    final activeColor = isDark ? AppColors.primaryAccent : AppColors.primary;
+    final inactiveColor = isDark ? AppColors.textMuted : AppColors.textSecondary;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
       body: pages[currentIndex],
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
+          color: navBg,
           border: Border(
             top: BorderSide(
-              color: isDark
-                  ? AppColors.borderDark
-                  : const Color(0xFFF3F4F6),
-              width: 0.5,
+              color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
+              width: 0.8,
             ),
           ),
         ),
@@ -84,11 +86,9 @@ class _HomePageState extends State<HomePage> {
           child: BottomNavigationBar(
             currentIndex: currentIndex,
             elevation: 0,
-            backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-            selectedItemColor:
-                isDark ? AppColors.primaryAccent : const Color(0xFF065F46),
-            unselectedItemColor:
-                isDark ? AppColors.textMuted : const Color(0xFF6B7280),
+            backgroundColor: navBg,
+            selectedItemColor: activeColor,
+            unselectedItemColor: inactiveColor,
             selectedFontSize: 12,
             unselectedFontSize: 12,
             selectedLabelStyle: const TextStyle(
@@ -105,37 +105,103 @@ class _HomePageState extends State<HomePage> {
                 currentIndex = index;
               });
             },
-            items: const [
+            items: [
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.menu_book_rounded, size: 22),
+                icon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.menu_book_rounded, size: 22),
+                  ],
                 ),
-                activeIcon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.menu_book_rounded, size: 22),
+                activeIcon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.menu_book_rounded, size: 22),
+                  ],
                 ),
                 label: "Books",
               ),
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.auto_graph_rounded, size: 22),
+                icon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.auto_graph_rounded, size: 22),
+                  ],
                 ),
-                activeIcon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.auto_graph_rounded, size: 22),
+                activeIcon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.auto_graph_rounded, size: 22),
+                  ],
                 ),
                 label: "Investments",
               ),
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.tune_rounded, size: 22),
+                icon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.tune_rounded, size: 22),
+                  ],
                 ),
-                activeIcon: Padding(
-                  padding: EdgeInsets.only(bottom: 4.0),
-                  child: Icon(Icons.tune_rounded, size: 22),
+                activeIcon: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 2.5,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const Icon(Icons.tune_rounded, size: 22),
+                  ],
                 ),
                 label: "Settings",
               ),

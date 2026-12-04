@@ -47,3 +47,5 @@ app.*.map.json
 # Android release signing
 /android/key.properties
 /android/upload-keystore.jks
+
+.*

@@ -6,6 +6,48 @@ import 'package:expense_tracker/constant.dart';
 import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 
+enum DataChangeEvent {
+  expenseAdded,
+  expenseUpdated,
+  expenseDeleted,
+  bookAdded,
+  bookUpdated,
+  bookArchived,
+  bookRestored,
+  bookDeleted,
+  syncCompleted,
+  categoryAdded,
+  categoryUpdated,
+  categoryDeleted,
+}
+
+class DatabaseChangeEvent {
+  final DataChangeEvent type;
+  final String? bookId;
+  final String? expenseId;
+  final String? categoryId;
+
+  const DatabaseChangeEvent({
+    required this.type,
+    this.bookId,
+    this.expenseId,
+    this.categoryId,
+  });
+}
+
+class AppDataEvents {
+  static final StreamController<DatabaseChangeEvent> _controller =
+      StreamController<DatabaseChangeEvent>.broadcast();
+
+  static Stream<DatabaseChangeEvent> get stream => _controller.stream;
+
+  static void notify(DatabaseChangeEvent event) {
+    if (!_controller.isClosed) {
+      _controller.add(event);
+    }
+  }
+}
+
 class BookRepository {
   final DatabaseHelper dbHelper = DatabaseHelper.instance;
   final http.Client client;
@@ -34,6 +76,10 @@ class BookRepository {
     };
     
     final localId = await dbHelper.insertLocalBook(row);
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.bookAdded,
+      bookId: localId.toString(),
+    ));
 
     // 2. Call API if online
     if (await ConnectivityService.isOnline()) {
@@ -52,9 +98,12 @@ class BookRepository {
               await dbHelper.updateSyncStatus('books', localId, serverId, updatedAt: data['updatedAt'] ?? data['updated_at'] ?? nowStr);
             }
           }
+        } else {
+          await dbHelper.updateLocalBook(localId, {'synced': 2});
         }
       } catch (e) {
         debugPrint("API Book create failed (offline mode): $e");
+        await dbHelper.updateLocalBook(localId, {'synced': 2});
       }
     }
   }
@@ -75,6 +124,10 @@ class BookRepository {
       'synced': 0,
     };
     await dbHelper.updateLocalBook(localId, row);
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.bookUpdated,
+      bookId: id,
+    ));
 
     // 2. Call API if online
     if (await ConnectivityService.isOnline() && serverId != null) {
@@ -109,6 +162,10 @@ class BookRepository {
       'updated_at': nowStr,
       'synced': 0,
     });
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.bookArchived,
+      bookId: id,
+    ));
 
     // 2. Call API
     if (await ConnectivityService.isOnline() && serverId != null) {
@@ -136,6 +193,10 @@ class BookRepository {
       'updated_at': nowStr,
       'synced': 0,
     });
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.bookRestored,
+      bookId: id,
+    ));
 
     // 2. Call API
     if (await ConnectivityService.isOnline() && serverId != null) {
@@ -188,6 +249,11 @@ class BookRepository {
       await dbHelper.deleteLocalBook(localId);
       cloudDeleted = true;
     }
+
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.bookDeleted,
+      bookId: id,
+    ));
 
     return cloudDeleted;
   }
@@ -278,7 +344,6 @@ class BookRepository {
       } else {
         final isDeletedLocally = pending.any((p) => p['table_name'] == 'books' && p['server_id'] == serverId);
         if (!isDeletedLocally) {
-          // Check if an unlinked local book matches by name & subtitle (prevent duplicate on restore)
           final unlinkedMatchIndex = localBooks.indexWhere(
             (lb) => lb['server_id'] == null && lb['name'] == name && lb['subtitle'] == subtitle,
           );
@@ -357,13 +422,25 @@ class CategoryRepository {
     
     final localId = await dbHelper.insertLocalCategory(row);
 
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.categoryAdded,
+      categoryId: localId.toString(),
+    ));
+
     if (await ConnectivityService.isOnline()) {
       try {
         final url = Uri.parse("${categoryUrl}create");
         final res = await client.post(
           url,
-          headers: {'Authorization': basicAuth, 'Content-Type': 'application/json'},
-          body: jsonEncode({'name': name, 'icon': icon, 'color': '#000000'}),
+          headers: {
+            'Authorization': basicAuth,
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'name': name,
+            'icon': icon,
+            'color': '#000000',
+          }),
         ).timeout(const Duration(seconds: 15));
         if (res.statusCode == 200 || res.statusCode == 201) {
           final data = safeJsonDecode(res.body);
@@ -373,18 +450,43 @@ class CategoryRepository {
               await dbHelper.updateSyncStatus('categories', localId, serverId, updatedAt: data['updatedAt'] ?? data['updated_at'] ?? nowStr);
             }
           }
+        } else {
+          await dbHelper.updateLocalCategory(localId, {'synced': 2});
         }
       } catch (e) {
         debugPrint("API Category create failed: $e");
+        await dbHelper.updateLocalCategory(localId, {'synced': 2});
       }
     }
   }
 
   Future<void> updateCategory(String id, String name, String icon, String basicAuth) async {
     final nowStr = DateTime.now().toIso8601String();
-    final localId = int.parse(id);
+    int? localId = int.tryParse(id);
+    Map<String, dynamic>? localCategory;
 
-    final localCategory = await dbHelper.getLocalCategoryById(localId);
+    if (localId != null) {
+      localCategory = await dbHelper.getLocalCategoryById(localId);
+      if (localCategory == null) {
+        localCategory = await dbHelper.getLocalCategoryByServerId(localId);
+        if (localCategory != null) {
+          localId = localCategory['id'] as int;
+        }
+      }
+    }
+
+    if (localCategory == null) {
+      localCategory = await dbHelper.getLocalCategoryByName(id);
+      if (localCategory != null) {
+        localId = localCategory['id'] as int;
+      }
+    }
+
+    if (localId == null) {
+      debugPrint("updateCategory: could not resolve category '$id'");
+      return;
+    }
+
     final serverId = localCategory?['server_id'];
 
     final Map<String, dynamic> row = {
@@ -394,6 +496,11 @@ class CategoryRepository {
       'synced': 0,
     };
     await dbHelper.updateLocalCategory(localId, row);
+
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.categoryUpdated,
+      categoryId: localId.toString(),
+    ));
 
     if (await ConnectivityService.isOnline() && serverId != null) {
       try {
@@ -416,8 +523,31 @@ class CategoryRepository {
   }
 
   Future<void> deleteCategory(String id, String basicAuth) async {
-    final localId = int.parse(id);
-    final localCategory = await dbHelper.getLocalCategoryById(localId);
+    int? localId = int.tryParse(id);
+    Map<String, dynamic>? localCategory;
+
+    if (localId != null) {
+      localCategory = await dbHelper.getLocalCategoryById(localId);
+      if (localCategory == null) {
+        localCategory = await dbHelper.getLocalCategoryByServerId(localId);
+        if (localCategory != null) {
+          localId = localCategory['id'] as int;
+        }
+      }
+    }
+
+    if (localCategory == null) {
+      localCategory = await dbHelper.getLocalCategoryByName(id);
+      if (localCategory != null) {
+        localId = localCategory['id'] as int;
+      }
+    }
+
+    if (localId == null) {
+      debugPrint("deleteCategory: could not resolve category '$id'");
+      return;
+    }
+
     final serverId = localCategory?['server_id'];
 
     await dbHelper.deleteLocalCategory(localId);
@@ -429,7 +559,7 @@ class CategoryRepository {
         try {
           final url = Uri.parse("${categoryUrl}delete/$serverId");
           final res = await client.delete(url, headers: {'Authorization': basicAuth}).timeout(const Duration(seconds: 15));
-          if (res.statusCode == 200) {
+          if (res.statusCode == 200 || res.statusCode == 204 || res.statusCode == 404) {
             final pending = await dbHelper.getPendingDeletes();
             final row = pending.where((p) => p['table_name'] == 'categories' && p['server_id'] == serverId).firstOrNull;
             if (row != null) {
@@ -441,6 +571,11 @@ class CategoryRepository {
         }
       }
     }
+
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.categoryDeleted,
+      categoryId: localId.toString(),
+    ));
   }
 
   Future<void> syncCategories(String basicAuth) async {
@@ -510,12 +645,11 @@ class CategoryRepository {
       } else {
         final isDeletedLocally = pending.any((p) => p['table_name'] == 'categories' && p['server_id'] == serverId);
         if (!isDeletedLocally) {
-          // Check if an unlinked local category (e.g. from default seeding) has the same name
-          final nameMatchIndex = localCategories.indexWhere(
+          final unlinkedMatchIndex = localCategories.indexWhere(
             (lc) => lc['server_id'] == null && lc['name'].toString().trim().toLowerCase() == name.trim().toLowerCase(),
           );
-          if (nameMatchIndex != -1) {
-            final lc = localCategories[nameMatchIndex];
+          if (unlinkedMatchIndex != -1) {
+            final lc = localCategories[unlinkedMatchIndex];
             await dbHelper.updateSyncStatus('categories', lc['id'] as int, serverId, updatedAt: serverUpdatedAt);
             await dbHelper.updateLocalCategory(lc['id'] as int, {'icon': icon, 'color': color, 'synced': 1});
           } else {
@@ -540,8 +674,15 @@ class CategoryRepository {
       try {
         final res = await client.post(
           Uri.parse("${categoryUrl}create"),
-          headers: {'Authorization': basicAuth, 'Content-Type': 'application/json'},
-          body: jsonEncode({'name': category['name'], 'icon': category['icon'], 'color': category['color']}),
+          headers: {
+            'Authorization': basicAuth,
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'name': category['name'],
+            'icon': category['icon'],
+            'color': category['color'],
+          }),
         ).timeout(const Duration(seconds: 15));
         if (res.statusCode == 200 || res.statusCode == 201) {
           final data = safeJsonDecode(res.body);
@@ -594,18 +735,15 @@ class ExpenseRepository {
     try {
       final localBookId = int.tryParse(bookId);
       if (localBookId == null) return 0.0;
-      final expenses = await dbHelper.getLocalExpensesByBook(localBookId);
-      double balance = 0.0;
-      for (final exp in expenses) {
-        final amt = (exp['amount'] as num?)?.toDouble() ?? 0.0;
-        final isCredit = isTransactionCredit(exp['credit']);
-        if (isCredit) {
-          balance += amt;
-        } else {
-          balance -= amt;
-        }
-      }
-      return balance;
+      return await dbHelper.getBookBalance(localBookId);
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  Future<double> getTotalBalance() async {
+    try {
+      return await dbHelper.getTotalBalance();
     } catch (_) {
       return 0.0;
     }
@@ -643,6 +781,11 @@ class ExpenseRepository {
       'synced': 0,
     };
     final localId = await dbHelper.insertLocalExpense(row);
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.expenseAdded,
+      bookId: bookId,
+      expenseId: localId.toString(),
+    ));
 
     // 2. Call API if online
     if (await ConnectivityService.isOnline()) {
@@ -665,7 +808,10 @@ class ExpenseRepository {
           }
           final res = await client.post(
             url,
-            headers: {'Authorization': basicAuth, 'Content-Type': 'application/json'},
+            headers: {
+              'Authorization': basicAuth,
+              'Content-Type': 'application/json',
+            },
             body: jsonEncode(body),
           ).timeout(const Duration(seconds: 15));
           if (res.statusCode == 200 || res.statusCode == 201) {
@@ -702,6 +848,7 @@ class ExpenseRepository {
 
     final localExpense = await dbHelper.getLocalExpenseById(localId);
     final serverId = localExpense?['server_id'];
+    final bookId = localExpense?['book_id']?.toString();
 
     // 1. Update SQLite local
     final Map<String, dynamic> row = {
@@ -713,6 +860,11 @@ class ExpenseRepository {
       'synced': 0,
     };
     await dbHelper.updateLocalExpense(localId, row);
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.expenseUpdated,
+      bookId: bookId,
+      expenseId: id,
+    ));
 
     // 2. Call API if online
     if (await ConnectivityService.isOnline() && serverId != null) {
@@ -754,9 +906,15 @@ class ExpenseRepository {
     final localId = int.parse(id);
     final localExpense = await dbHelper.getLocalExpenseById(localId);
     final serverId = localExpense?['server_id'];
+    final bookId = localExpense?['book_id']?.toString();
 
     // 1. SQLite local
     await dbHelper.deleteLocalExpense(localId);
+    AppDataEvents.notify(DatabaseChangeEvent(
+      type: DataChangeEvent.expenseDeleted,
+      bookId: bookId,
+      expenseId: id,
+    ));
 
     // 2. Queue pending delete
     if (serverId != null) {
@@ -904,18 +1062,34 @@ class ExpenseRepository {
       } else {
         final isDeletedLocally = pending.any((p) => p['table_name'] == 'expenses' && p['server_id'] == serverId);
         if (!isDeletedLocally) {
-          await dbHelper.insertLocalExpense({
-            'server_id': serverId,
-            'description': description,
-            'amount': amount,
-            'credit': isCredit ? 1 : 0,
-            'date': date,
-            'book_id': localBookId,
-            'category_id': localCatId,
-            'created_at': se['createdAt'] ?? se['created_at'] ?? date,
-            'updated_at': date,
-            'synced': 1,
-          });
+          Map<String, dynamic>? matchingUnsynced;
+          final unsynced = await dbHelper.getUnsyncedRecords('expenses');
+          for (final u in unsynced) {
+            if (u['book_id'] == localBookId &&
+                (u['amount'] as num?)?.toDouble() == amount &&
+                (u['credit'] == (isCredit ? 1 : 0)) &&
+                u['description'] == description) {
+              matchingUnsynced = u;
+              break;
+            }
+          }
+
+          if (matchingUnsynced != null) {
+            await dbHelper.updateSyncStatus('expenses', matchingUnsynced['id'] as int, serverId, updatedAt: date);
+          } else {
+            await dbHelper.insertLocalExpense({
+              'server_id': serverId,
+              'description': description,
+              'amount': amount,
+              'credit': isCredit ? 1 : 0,
+              'date': date,
+              'book_id': localBookId,
+              'category_id': localCatId,
+              'created_at': se['createdAt'] ?? se['created_at'] ?? date,
+              'updated_at': date,
+              'synced': 1,
+            });
+          }
         }
       }
     }
@@ -943,7 +1117,10 @@ class ExpenseRepository {
 
         final res = await client.post(
           Uri.parse("${expenseUrl}create"),
-          headers: {'Authorization': basicAuth, 'Content-Type': 'application/json'},
+          headers: {
+            'Authorization': basicAuth,
+            'Content-Type': 'application/json',
+          },
           body: jsonEncode(body),
         ).timeout(const Duration(seconds: 15));
         if (res.statusCode == 200 || res.statusCode == 201) {
@@ -1018,8 +1195,14 @@ class InvestmentRepository {
         final url = Uri.parse("${investmentUrl}create");
         final res = await client.post(
           url,
-          headers: {'Authorization': basicAuth, 'Content-Type': 'application/json'},
-          body: jsonEncode({'description': description, 'amount': amount}),
+          headers: {
+            'Authorization': basicAuth,
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'description': description,
+            'amount': amount,
+          }),
         ).timeout(const Duration(seconds: 15));
         if (res.statusCode == 200 || res.statusCode == 201) {
           final data = safeJsonDecode(res.body);
@@ -1029,9 +1212,12 @@ class InvestmentRepository {
               await dbHelper.updateSyncStatus('investments', localId, serverId, updatedAt: data['updatedAt'] ?? data['updated_at'] ?? nowStr);
             }
           }
+        } else {
+          await dbHelper.updateLocalInvestment(localId, {'synced': 2});
         }
       } catch (e) {
         debugPrint("API Investment create failed: $e");
+        await dbHelper.updateLocalInvestment(localId, {'synced': 2});
       }
     }
   }
@@ -1172,7 +1358,6 @@ class InvestmentRepository {
       } else {
         final isDeletedLocally = pending.any((p) => p['table_name'] == 'investments' && p['server_id'] == serverId);
         if (!isDeletedLocally) {
-          // Check if an unlinked local investment matches by description & amount
           final unlinkedMatchIndex = localInvestments.indexWhere(
             (li) => li['server_id'] == null && li['description'] == description && (li['amount'] as num?)?.toDouble() == amount,
           );
@@ -1329,6 +1514,7 @@ class SyncEngine {
       _isSyncing = false;
       syncingNotifier.value = false;
       _syncCompleter = null;
+      AppDataEvents.notify(const DatabaseChangeEvent(type: DataChangeEvent.syncCompleted));
       if (!completer.isCompleted) {
         completer.complete();
       }
@@ -1354,7 +1540,7 @@ class UserRepository {
 
     try {
       final url = Uri.parse("${userUrl}update-password");
-      final response = await http
+      final response = await client
           .put(
             url,
             headers: {
@@ -1376,7 +1562,7 @@ class UserRepository {
       }
 
       final fallbackUrl = Uri.parse("${userUrl}change-password");
-      final res2 = await http
+      final res2 = await client
           .post(
             fallbackUrl,
             headers: {

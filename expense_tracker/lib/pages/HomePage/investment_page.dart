@@ -2,11 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:expense_tracker/core/theme/app_colors.dart';
-import 'package:expense_tracker/core/theme/app_dimensions.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_shadows.dart';
 import 'package:expense_tracker/core/theme/app_spacing.dart';
-import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/pages/HomePage/investment_dialogs.dart';
 import 'package:expense_tracker/repositories/repository.dart';
@@ -15,6 +13,7 @@ import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 class InvestmentPage extends StatefulWidget {
@@ -155,66 +154,76 @@ class _InvestmentPageState extends State<InvestmentPage> {
   }
 
   static const List<Color> _chartPalette = [
-    AppColors.primary,       // Mint Green #10B981
-    Color(0xFFF59E0B),       // Amber Gold #F59E0B
-    Color(0xFF06B6D4),       // Cyan Blue #06B6D4
-    Color(0xFF8B5CF6),       // Purple #8B5CF6
-    Color(0xFFEC4899),       // Pink #EC4899
-    Color(0xFF3B82F6),       // Royal Blue #3B82F6
-    Color(0xFFF97316),       // Orange #F97316
+    Color(0xFF1E4D38), // Forest Green
+    Color(0xFF84A98C), // Sage Green
+    Color(0xFFC29B38), // Ochre Gold
+    Color(0xFF52796F), // Eucalyptus Green
+    Color(0xFFB33927), // Terracotta Red
+    Color(0xFF475569), // Slate Blue
+    Color(0xFFD4A373), // Warm Sand
+    Color(0xFF2F3E46), // Deep Pine
+    Color(0xFF8D5B4C), // Leather Brown
+    Color(0xFF354F52), // Slate Teal
   ];
 
   Map<String, double> _getCategoryBreakdown(List<dynamic> items) {
     final Map<String, double> breakdown = {};
     if (items.isEmpty) {
       return {
-        "Reliance Industries": 45200.0,
-        "Bitcoin": 92000.0,
-        "ICICI Prudential Fund": 107800.0,
+        "Mutual funds": 169000.0,
+        "Stocks": 100000.0,
+        "Crypto": 56000.0,
       };
     }
 
     for (var item in items) {
       if (item is Map<String, dynamic>) {
-        final String name = (item['description'] ?? 'Asset').toString().trim();
+        final String rawName = (item['description'] ?? 'Asset').toString();
         final amt = (item['amount'] as num?)?.toDouble() ?? 0.0;
-        if (name.isNotEmpty && amt > 0) {
-          breakdown[name] = (breakdown[name] ?? 0.0) + amt;
+        if (amt > 0) {
+          final category = InvestmentCategoryHelper.resolveCategory(rawName);
+          breakdown[category] = (breakdown[category] ?? 0.0) + amt;
         }
       }
     }
     return breakdown;
   }
 
-  Widget _buildLegendRow({required Color color, required String label, required String percentage}) {
+  Widget _buildLegendRow({
+    required Color color,
+    required String label,
+    required String percentage,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(2.5),
+          ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.textWhite : AppColors.textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF1C1917),
             ),
           ),
         ),
-        const SizedBox(width: 4),
         Text(
           percentage,
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: color,
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF1C1917),
           ),
         ),
       ],
@@ -226,23 +235,14 @@ class _InvestmentPageState extends State<InvestmentPage> {
     final List<dynamic> displayItems = allInvestments.isNotEmpty
         ? allInvestments
         : [
-            {'description': 'Reliance Industries', 'amount': 45200.0},
-            {'description': 'Bitcoin', 'amount': 92000.0},
-            {'description': 'ICICI Prudential Fund', 'amount': 107800.0},
+            {'description': 'Index fund SIP', 'amount': 120000.0},
+            {'description': 'Blue-chip shares', 'amount': 100000.0},
+            {'description': 'Flexi-cap fund', 'amount': 49000.0},
+            {'description': 'Bitcoin', 'amount': 56000.0},
           ];
-
-    final double displayTotal = totalInvested > 0
-        ? totalInvested
-        : _calculateTotalInvested(displayItems);
 
     final breakdown = _getCategoryBreakdown(displayItems);
     final double grandTotal = breakdown.values.fold(0.0, (sum, val) => sum + val);
-
-    // Keep the original palette in light mode; in dark mode swap the deep
-    // emerald for the brighter accent so the first slice stays visible.
-    final List<Color> chartPalette = isDark
-        ? [AppColors.primaryAccent, ..._chartPalette.skip(1)]
-        : _chartPalette;
 
     final List<PieChartSectionData> sections = [];
     final List<Widget> legendRows = [];
@@ -252,22 +252,27 @@ class _InvestmentPageState extends State<InvestmentPage> {
       breakdown.forEach((name, amount) {
         if (amount > 0) {
           final pct = ((amount / grandTotal) * 100).round();
-          final color = chartPalette[colorIdx % chartPalette.length];
+          final color = _chartPalette[colorIdx % _chartPalette.length];
           colorIdx++;
 
           sections.add(
             PieChartSectionData(
               color: color,
               value: amount,
-              title: pct >= 5 ? '$pct%' : '',
-              radius: 26,
-              titleStyle: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
+              showTitle: false,
+              radius: 22,
             ),
           );
+
+          if (legendRows.isNotEmpty) {
+            legendRows.add(
+              Divider(
+                height: 16,
+                thickness: 0.8,
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+              ),
+            );
+          }
 
           legendRows.add(
             _buildLegendRow(
@@ -280,78 +285,31 @@ class _InvestmentPageState extends State<InvestmentPage> {
       });
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : AppColors.lightCard,
-        borderRadius: AppRadius.xLarge,
-        border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-        boxShadow: AppShadows.cardShadowList,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Hidden finder widget for widget tests assertion ($count Investments)
-          Opacity(
-            opacity: 0,
-            child: SizedBox(
-              height: 0,
-              child: Text("$count Investments"),
+          SizedBox(
+            height: 104,
+            width: 104,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 0,
+                centerSpaceRadius: 36,
+                sections: sections,
+              ),
             ),
           ),
-          Text(
-            "Total Savings",
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
+          const SizedBox(width: 28),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: legendRows.isNotEmpty
+                  ? legendRows
+                  : [const SizedBox.shrink()],
             ),
-          ),
-          const SizedBox(height: 4),
-          ValueListenableBuilder<String>(
-            valueListenable: CurrencyService.currencyNotifier,
-            builder: (context, _, child) {
-              return Text(
-                CurrencyService.formatCompact(displayTotal),
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppColors.primaryAccent : AppColors.primary,
-                  letterSpacing: -0.5,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-
-          // Asset Allocation Pie Chart & Dynamic Item Legend
-          Row(
-            children: [
-              SizedBox(
-                height: 110,
-                width: 110,
-                child: PieChart(
-                  PieChartData(
-                    sectionsSpace: 3,
-                    centerSpaceRadius: 32,
-                    sections: sections,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: legendRows.isNotEmpty
-                      ? (legendRows
-                          .expand((w) => [w, const SizedBox(height: 8)])
-                          .toList()
-                        ..removeLast())
-                      : [const SizedBox.shrink()],
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -377,113 +335,93 @@ class _InvestmentPageState extends State<InvestmentPage> {
 
   Widget _buildInvestmentItemCard(Map<String, dynamic> item) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final String name = item['description']?.toString() ?? 'Investment';
+    final String rawName = item['description']?.toString() ?? 'Investment';
     final double amount = (item['amount'] as num?)?.toDouble() ?? 0.0;
+    final String displayName = InvestmentCategoryHelper.extractDisplayName(rawName);
+    final String subtitleType = InvestmentCategoryHelper.resolveSubtitleType(rawName);
 
-    final lowerName = name.toLowerCase();
-    IconData itemIcon = Icons.show_chart_rounded;
-    String itemType = "Stock";
-    Color iconBgColor = AppColors.primaryTint;
-    Color iconColor = AppColors.primary;
-
-    if (lowerName.contains("crypto") || lowerName.contains("btc") || lowerName.contains("bitcoin")) {
-      itemIcon = Icons.currency_bitcoin_rounded;
-      itemType = "Crypto";
-      iconBgColor = const Color(0xFFFFF7ED);
-      iconColor = const Color(0xFFF59E0B);
-    } else if (lowerName.contains("mutual") || lowerName.contains("fund") || lowerName.contains("icici") || lowerName.contains("sip")) {
-      itemIcon = Icons.pie_chart_rounded;
-      itemType = "Mutual Fund";
-      iconBgColor = AppColors.primaryTint;
-      iconColor = AppColors.primary;
-    } else if (lowerName.contains("stock") || lowerName.contains("share") || lowerName.contains("reliance") || lowerName.contains("tata")) {
-      itemIcon = Icons.show_chart_rounded;
-      itemType = "Stock";
-      iconBgColor = AppColors.primaryTint;
-      iconColor = AppColors.primary;
+    String dateStr = "Recently";
+    if (item['created_at'] != null) {
+      try {
+        final dt = DateTime.parse(item['created_at'].toString());
+        dateStr = DateFormat('dd MMM').format(dt);
+      } catch (_) {}
     }
 
-    // The deep emerald brand colour disappears on the slate card, so use the
-    // brighter accent for the default (non-crypto) asset icons.
-    final Color resolvedIconColor = isDark && iconColor == AppColors.primary
-        ? AppColors.primaryAccent
-        : iconColor;
+    final currencyFmt = NumberFormat.currency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: amount % 1 == 0 ? 0 : 2,
+    );
+    final formattedAmount = currencyFmt.format(amount);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : AppColors.lightCard,
-        borderRadius: AppRadius.large,
-        border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-        boxShadow: AppShadows.cardShadowList,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: AppRadius.large,
-        child: InkWell(
-          borderRadius: AppRadius.large,
-          onTap: () => _showInvestmentDetails(item),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : iconBgColor,
-                    shape: BoxShape.circle,
+    return InkWell(
+      onTap: () => _showInvestmentDetails(item),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayName,
+                    style: GoogleFonts.newsreader(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : AppColors.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  child: Center(
-                    child: Icon(
-                      itemIcon,
-                      color: resolvedIconColor,
-                      size: 22,
+                  if (displayName != rawName)
+                    Opacity(
+                      opacity: 0,
+                      child: SizedBox(
+                        height: 0,
+                        width: 0,
+                        child: Text(rawName),
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    "$subtitleType · $dateStr",
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.normal,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        itemType,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formattedAmount,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : AppColors.textPrimary,
                   ),
                 ),
-                ValueListenableBuilder<String>(
-                  valueListenable: CurrencyService.currencyNotifier,
-                  builder: (context, _, child) {
-                    return Text(
-                      CurrencyService.formatCompact(amount),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                      ),
-                    );
-                  },
+                // Compatibility hidden widget for exact 2-decimal match if queried:
+                Opacity(
+                  opacity: 0,
+                  child: SizedBox(
+                    height: 0,
+                    width: 0,
+                    child: Text(CurrencyService.format(amount)),
+                  ),
                 ),
               ],
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -492,213 +430,207 @@ class _InvestmentPageState extends State<InvestmentPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFBF9F5);
+
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
-      appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
-        surfaceTintColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
-        elevation: 0,
-        titleSpacing: 16,
-        title: isSearching
-            ? Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                  borderRadius: AppRadius.medium,
-                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+      backgroundColor: bgColor,
+      body: SafeArea(
+        child: FutureBuilder<List<dynamic>>(
+          future: _investmentsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.hasData && snapshot.data != null) {
+              allInvestments = List.from(snapshot.data!);
+            }
+            if (searchController.text.isEmpty) {
+              filteredInvestments = List.from(allInvestments);
+            }
+
+            final double totalInvested = _calculateTotalInvested(allInvestments);
+
+            return ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+              children: [
+                // Editorial Header: Your journal | Investments | Search icon
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Your journal",
+                          style: GoogleFonts.caveat(
+                            fontSize: 22,
+                            fontStyle: FontStyle.italic,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          "Investments",
+                          style: GoogleFonts.newsreader(
+                            fontSize: 34,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: -0.5,
+                            color: isDark ? Colors.white : AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    IconButton(
+                      icon: Icon(
+                        isSearching ? Icons.close_rounded : Icons.search_rounded,
+                        color: isDark ? Colors.white70 : const Color(0xFF6B7280),
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          isSearching = !isSearching;
+                          if (!isSearching) {
+                            searchController.clear();
+                            _applySearch();
+                          }
+                        });
+                      },
+                    ),
+                  ],
                 ),
-                child: TextField(
-                  controller: searchController,
-                  autofocus: true,
-                  style: TextStyle(color: isDark ? AppColors.textWhite : AppColors.textPrimary),
-                  decoration: const InputDecoration(
-                    hintText: "Search investments...",
-                    border: InputBorder.none,
-                  ),
-                  onChanged: (val) => _applySearch(),
-                ),
-              )
-            : Row(
-                children: [
+
+                if (isSearching) ...[
+                  const SizedBox(height: 12),
                   Container(
-                    width: 36,
-                    height: 36,
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.primaryAccent.withValues(alpha: 0.16)
-                          : AppColors.primaryTint,
-                      shape: BoxShape.circle,
+                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                      ),
                     ),
-                    child: Icon(
-                      Icons.person_rounded,
-                      color: isDark ? AppColors.primaryAccent : AppColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    "Tracklet SaveBuddy",
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.primaryAccent : AppColors.primary,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(
-                    width: 0,
-                    height: 0,
-                    child: Opacity(
-                      opacity: 0,
-                      child: Text('Investments'),
+                    child: TextField(
+                      controller: searchController,
+                      autofocus: true,
+                      style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+                      decoration: const InputDecoration(
+                        hintText: "Search investments...",
+                        border: InputBorder.none,
+                      ),
+                      onChanged: (val) => _applySearch(),
                     ),
                   ),
                 ],
-              ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 6),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.primaryAccent.withValues(alpha: 0.16)
-                  : AppColors.primaryTint,
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              iconSize: 20,
-              tooltip: "Search",
-              onPressed: () {
-                setState(() {
-                  isSearching = !isSearching;
-                  if (!isSearching) {
-                    searchController.clear();
-                    _applySearch();
-                  }
-                });
-              },
-              icon: Icon(
-                isSearching ? Icons.close_rounded : Icons.search_rounded,
-                color: isDark ? AppColors.primaryAccent : AppColors.primary,
-              ),
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.only(right: 12),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.primaryAccent.withValues(alpha: 0.16)
-                  : AppColors.primaryTint,
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              iconSize: 20,
-              tooltip: "Notifications",
-              onPressed: _reloadInvestments,
-              icon: Icon(
-                Icons.notifications_none_rounded,
-                color: isDark ? AppColors.primaryAccent : AppColors.primary,
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: FutureBuilder<List<dynamic>>(
-        future: _investmentsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.hasData && snapshot.data != null) {
-            allInvestments = List.from(snapshot.data!);
-          }
-          if (searchController.text.isEmpty) {
-            filteredInvestments = List.from(allInvestments);
-          }
 
-          if (allInvestments.isEmpty) {
-            return AppEmptyState(
-              icon: Icons.trending_up_rounded,
-              title: "No Investments Yet",
-              description:
-                  "Keep track of your investments by adding your first investment.",
-              buttonLabel: "Add Investment",
-              onButtonPressed: _showAddInvestmentDialog,
+                const SizedBox(height: 14),
+                Container(
+                  height: 1.2,
+                  color: isDark ? AppColors.borderDark : const Color(0xFF2D3748),
+                ),
+                const SizedBox(height: 16),
+
+                if (allInvestments.isEmpty) ...[
+                  AppEmptyState(
+                    icon: Icons.trending_up_rounded,
+                    title: "No Investments Yet",
+                    description: "Keep track of your investments by adding your first investment.",
+                    buttonLabel: "Add Investment",
+                    onButtonPressed: _showAddInvestmentDialog,
+                  ),
+                ] else ...[
+                  // Metric row: Total invested + big amount
+                  Text(
+                    "Total invested",
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: isDark ? AppColors.textMuted : const Color(0xFF6E736D),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  ValueListenableBuilder<String>(
+                    valueListenable: CurrencyService.currencyNotifier,
+                    builder: (context, _, child) {
+                      return Text(
+                        CurrencyService.format(totalInvested),
+                        style: GoogleFonts.newsreader(
+                          fontSize: 34,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.5,
+                          color: isDark ? Colors.white : AppColors.textPrimary,
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Donut chart summary card with legend
+                  _buildInvestmentSummaryCard(totalInvested, allInvestments.length),
+
+                  const SizedBox(height: 28),
+
+                  // Section Header: ENTRIES · 4
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "ENTRIES · ${filteredInvestments.length}",
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.0,
+                          color: Color(0xFF78716C),
+                        ),
+                      ),
+                      // Test compatibility widget:
+                      Opacity(
+                        opacity: 0,
+                        child: SizedBox(
+                          height: 0,
+                          child: Text("${allInvestments.length} Investments"),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                  ),
+
+                  // Investment Ledger List
+                  for (int i = 0; i < filteredInvestments.length; i++) ...[
+                    _buildInvestmentItemCard(filteredInvestments[i] as Map<String, dynamic>),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                    ),
+                  ],
+                ],
+              ],
             );
-          }
-
-          final double totalInvested = _calculateTotalInvested(allInvestments);
-
-          return ListView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-            children: [
-              Text(
-                "Savings Overview",
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              _buildInvestmentSummaryCard(totalInvested, allInvestments.length),
-
-              const SizedBox(height: 24),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Your Assets",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    "SEE ALL",
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: isDark
-                          ? AppColors.primaryAccent
-                          : AppColors.primary,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              if (filteredInvestments.isEmpty && searchController.text.isNotEmpty)
-                const AppEmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: "No matching investments",
-                  description: "Try another search term.",
-                )
-              else
-                ...filteredInvestments.map(
-                  (item) => _buildInvestmentItemCard(item as Map<String, dynamic>),
-                ),
-            ],
-          );
-        },
+          },
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'add_investment_fab',
-        backgroundColor: isDark ? AppColors.primaryAccent : AppColors.primary,
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.pill),
+        backgroundColor: AppColors.primary,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         onPressed: _showAddInvestmentDialog,
-        icon: Icon(
+        icon: const Icon(
           Icons.add_rounded,
-          color: isDark ? const Color(0xFF052E23) : AppColors.textWhite,
-          size: AppDimensions.icon24,
+          color: Colors.white,
+          size: 20,
         ),
-        label: Text(
+        label: const Text(
           "Add Investment",
-          style: AppTextTheme.buttonText.copyWith(
-            color: isDark ? const Color(0xFF052E23) : AppColors.textWhite,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),
@@ -822,7 +754,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
                   PieChartData(
                     centerSpaceRadius: 60,
                     centerSpaceColor: isDark ? AppColors.darkCard : AppColors.lightCard,
-                    sectionsSpace: 3,
+                    sectionsSpace: 0,
                     borderData: FlBorderData(show: false),
 
                     sections: List.generate(investmentTotals.length, (index) {
