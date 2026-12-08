@@ -712,7 +712,7 @@ class SettingDialogs {
         ),
         content: SingleChildScrollView(
           child: Text(
-            "Tracklet SaveBuddy values your financial privacy.\n\n"
+            "Apna Hisab values your financial privacy.\n\n"
             "1. Offline First: All transactions, budgets, and investment records are stored locally on your device via SQLite.\n\n"
             "2. Encrypted Sync: Cloud sync uses SSL/TLS encryption.\n\n"
             "3. Personal Data: We collect your name and email only for user authentication and cross-device sync.\n\n"
@@ -901,7 +901,7 @@ class SettingDialogs {
             ),
             const SizedBox(width: AppSpacing.small),
             Text(
-              "About Tracklet",
+              "About Apna Hisab",
               style: AppTextTheme.titleLargeFor(context),
             ),
           ],
@@ -911,7 +911,7 @@ class SettingDialogs {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Tracklet SaveBuddy",
+              "Apna Hisab",
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
@@ -950,7 +950,7 @@ class SettingDialogs {
             ),
             const SizedBox(height: AppSpacing.small),
             Text(
-              "Tracklet SaveBuddy is your modern offline-first finance & expense tracking assistant designed to manage books, budgets, and investments effortlessly.",
+              "Apna Hisab is your modern offline-first finance & expense tracking assistant designed to manage books, budgets, and investments effortlessly.",
               style: TextStyle(
                 height: 1.4,
                 color: isDark ? AppColors.textWhite : AppColors.textPrimary,
@@ -1003,7 +1003,7 @@ class SettingDialogs {
           ],
         ),
         content: Text(
-          "Are you sure you want to log out of Tracklet SaveBuddy?",
+          "Are you sure you want to log out of Apna Hisab?",
           style: TextStyle(
             color: isDark ? AppColors.textWhite : AppColors.textPrimary,
             fontSize: 15,

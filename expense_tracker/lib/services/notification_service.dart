@@ -30,7 +30,7 @@ class AppNotificationService {
       if (isDailyReminderEnabled) {
         showNotificationBanner(
           title: "Daily Expense Reminder",
-          body: "Don't forget to log your daily expenses in Tracklet SaveBuddy!",
+          body: "Don't forget to log your daily expenses in Apna Hisab!",
           icon: Icons.notifications_active_rounded,
         );
       }

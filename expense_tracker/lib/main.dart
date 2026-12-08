@@ -102,7 +102,7 @@ class _MyAppState extends State<MyApp> {
         return MaterialApp(
           navigatorKey: _navigatorKey,
           scaffoldMessengerKey: AppNotificationService.instance.messengerKey,
-          title: 'Tracklet SaveBuddy',
+          title: 'Apna Hisab',
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: currentMode,

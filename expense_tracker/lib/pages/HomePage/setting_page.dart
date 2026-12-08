@@ -605,7 +605,7 @@ class _SettingPageState extends State<SettingPage> {
                         children: const [
                           Text("Profile Information"),
                           Text("Dark Mode Theme"),
-                          Text("About Tracklet SaveBuddy"),
+                          Text("About Apna Hisab"),
                           Text("Logout Account"),
                         ],
                       ),

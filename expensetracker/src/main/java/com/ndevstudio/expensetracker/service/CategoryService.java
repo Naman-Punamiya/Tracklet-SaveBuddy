@@ -36,6 +36,7 @@ public class CategoryService {
     public ResponseEntity<Category> createCategory(Category newCategory, Authentication authentication) {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email).orElseThrow();
+        newCategory.setId(null);
         newCategory.setUser(user);
         Category c = categoryRepository.save(newCategory);
         return new ResponseEntity<>(c, HttpStatus.CREATED);

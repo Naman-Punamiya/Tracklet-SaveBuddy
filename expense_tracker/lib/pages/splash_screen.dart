@@ -119,7 +119,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                     // App Title
                     const Text(
-                      "Tracklet SaveBuddy",
+                      "Apna Hisab",
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,

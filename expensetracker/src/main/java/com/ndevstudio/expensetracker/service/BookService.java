@@ -47,6 +47,7 @@ public class BookService {
     public ResponseEntity<Book> createBook(Book newBook, Authentication authentication) {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email).orElseThrow();
+        newBook.setId(null);
         newBook.setUser(user);
         Book b = bookRepository.save(newBook);
         return new ResponseEntity<>(b, HttpStatus.CREATED);

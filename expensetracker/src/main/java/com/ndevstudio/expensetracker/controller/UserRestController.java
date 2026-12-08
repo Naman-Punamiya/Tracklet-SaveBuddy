@@ -42,6 +42,7 @@ public class UserRestController {
                     .status(HttpStatus.BAD_REQUEST)
                     .body("Email already exists");
         }
+        user.setId(0);
         user.setPassword(
                 passwordEncoder.encode(user.getPassword())
         );

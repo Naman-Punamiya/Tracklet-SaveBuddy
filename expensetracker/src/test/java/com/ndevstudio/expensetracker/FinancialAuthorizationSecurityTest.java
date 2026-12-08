@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ndevstudio.expensetracker.entity.Book;
 import com.ndevstudio.expensetracker.entity.Category;
 import com.ndevstudio.expensetracker.entity.Expense;
+import com.ndevstudio.expensetracker.entity.Investment;
 import com.ndevstudio.expensetracker.entity.User;
 import com.ndevstudio.expensetracker.repository.BookRepository;
 import com.ndevstudio.expensetracker.repository.CategoryRepository;
@@ -387,5 +388,171 @@ public class FinancialAuthorizationSecurityTest {
                 .andExpect(status().isOk());
 
         assertTrue(expenseRepository.findById(createdId).isEmpty());
+    }
+
+    @Test
+    public void testCreateBookWithClientSuppliedIdCannotOverwriteOtherUserBook() throws Exception {
+        User userA = createUser("UserA", "usera@example.com", "passA");
+        User userB = createUser("UserB", "userb@example.com", "passB");
+
+        Book bookB = new Book();
+        bookB.setName("UserB Private Book");
+        bookB.setSubtitle("UserB Subtitle");
+        bookB.setUser(userB);
+        bookB = bookRepository.save(bookB);
+
+        String payload = "{\"id\":" + bookB.getId() + ",\"name\":\"Hijacked Book\",\"subtitle\":\"Tampered\"}";
+        MvcResult result = mockMvc.perform(post("/books/create")
+                .header("Authorization", basicAuthHeader("usera@example.com", "passA"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode created = objectMapper.readTree(result.getResponse().getContentAsString());
+        long createdId = created.get("id").asLong();
+        assertNotEquals(bookB.getId(), createdId, "Created book must get a newly generated ID");
+
+        Book preservedB = bookRepository.findById(bookB.getId()).orElseThrow();
+        assertEquals("UserB Private Book", preservedB.getName());
+        assertEquals("UserB Subtitle", preservedB.getSubtitle());
+        assertEquals(userB.getId(), preservedB.getUser().getId());
+
+        Book createdBookA = bookRepository.findById(createdId).orElseThrow();
+        assertEquals("Hijacked Book", createdBookA.getName());
+        assertEquals(userA.getId(), createdBookA.getUser().getId());
+    }
+
+    @Test
+    public void testCreateCategoryWithClientSuppliedIdCannotOverwriteOtherUserCategory() throws Exception {
+        User userA = createUser("UserA", "usera@example.com", "passA");
+        User userB = createUser("UserB", "userb@example.com", "passB");
+
+        Category catB = new Category();
+        catB.setName("UserB Secret Category");
+        catB.setIcon("Food");
+        catB.setColor("#111111");
+        catB.setUser(userB);
+        catB = categoryRepository.save(catB);
+
+        String payload = "{\"id\":" + catB.getId() + ",\"name\":\"Hijacked Category\",\"icon\":\"More\",\"color\":\"#FFFFFF\"}";
+        MvcResult result = mockMvc.perform(post("/categories/create")
+                .header("Authorization", basicAuthHeader("usera@example.com", "passA"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode created = objectMapper.readTree(result.getResponse().getContentAsString());
+        long createdId = created.get("id").asLong();
+        assertNotEquals(catB.getId(), createdId, "Created category must get a newly generated ID");
+
+        Category preservedB = categoryRepository.findById(catB.getId()).orElseThrow();
+        assertEquals("UserB Secret Category", preservedB.getName());
+        assertEquals("Food", preservedB.getIcon());
+        assertEquals("#111111", preservedB.getColor());
+        assertEquals(userB.getId(), preservedB.getUser().getId());
+
+        Category createdCatA = categoryRepository.findById(createdId).orElseThrow();
+        assertEquals("Hijacked Category", createdCatA.getName());
+        assertEquals(userA.getId(), createdCatA.getUser().getId());
+    }
+
+    @Test
+    public void testCreateInvestmentWithClientSuppliedIdCannotOverwriteOtherUserInvestment() throws Exception {
+        User userA = createUser("UserA", "usera@example.com", "passA");
+        User userB = createUser("UserB", "userb@example.com", "passB");
+
+        Investment invB = new Investment();
+        invB.setDescription("UserB Portfolio");
+        invB.setAmount(50000.0);
+        invB.setDate(LocalDateTime.now());
+        invB.setUser(userB);
+        invB = investmentRepository.save(invB);
+
+        String payload = "{\"id\":" + invB.getId() + ",\"description\":\"Hijacked Investment\",\"amount\":1.0}";
+        MvcResult result = mockMvc.perform(post("/investments/create")
+                .header("Authorization", basicAuthHeader("usera@example.com", "passA"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode created = objectMapper.readTree(result.getResponse().getContentAsString());
+        long createdId = created.get("id").asLong();
+        assertNotEquals(invB.getId(), createdId, "Created investment must get a newly generated ID");
+
+        Investment preservedB = investmentRepository.findById(invB.getId()).orElseThrow();
+        assertEquals("UserB Portfolio", preservedB.getDescription());
+        assertEquals(50000.0, preservedB.getAmount());
+        assertEquals(userB.getId(), preservedB.getUser().getId());
+
+        Investment createdInvA = investmentRepository.findById(createdId).orElseThrow();
+        assertEquals("Hijacked Investment", createdInvA.getDescription());
+        assertEquals(1.0, createdInvA.getAmount());
+        assertEquals(userA.getId(), createdInvA.getUser().getId());
+    }
+
+    @Test
+    public void testRegisterUserWithClientSuppliedIdCannotOverwriteExistingUser() throws Exception {
+        User userB = createUser("UserB", "userb@example.com", "passB");
+
+        String payload = "{\"id\":" + userB.getId() + ",\"name\":\"Attacker\",\"email\":\"attacker@example.com\",\"password\":\"attackerPass\"}";
+        MvcResult result = mockMvc.perform(post("/api/users/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode created = objectMapper.readTree(result.getResponse().getContentAsString());
+        long createdId = created.get("id").asLong();
+        assertNotEquals(userB.getId(), createdId, "Registered user must get a newly generated ID");
+        assertFalse(created.has("password"), "Registration response must not expose password");
+
+        User preservedB = userRepository.findById(userB.getId()).orElseThrow();
+        assertEquals("UserB", preservedB.getName());
+        assertEquals("userb@example.com", preservedB.getEmail());
+
+        // Both original UserB and new user can authenticate normally
+        mockMvc.perform(post("/api/users/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"userb@example.com\",\"password\":\"passB\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/users/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"attacker@example.com\",\"password\":\"attackerPass\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    public void testNormalBookCategoryAndInvestmentCreationStillWorks() throws Exception {
+        createUser("NormalUser", "normal@example.com", "normalPass123");
+        String auth = basicAuthHeader("normal@example.com", "normalPass123");
+
+        mockMvc.perform(post("/books/create")
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Personal\",\"subtitle\":\"Daily\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/categories/create")
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Food\",\"icon\":\"Food\",\"color\":\"#000000\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/investments/create")
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\":\"Index Fund SIP\",\"amount\":25000.0}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/books/readAll").header("Authorization", auth))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/categories/readAll").header("Authorization", auth))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/investments/readAll").header("Authorization", auth))
+                .andExpect(status().isOk());
     }
 }

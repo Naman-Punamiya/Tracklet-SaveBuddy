@@ -36,6 +36,7 @@ public class InvestmentService {
     public ResponseEntity<Investment> createInvestment(Authentication authentication, Investment newInvestment) {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email).orElseThrow();
+        newInvestment.setId(0);
         newInvestment.setUser(user);
         Investment investment = investmentRepository.save(newInvestment);
         return new ResponseEntity<>(investment, HttpStatus.CREATED);

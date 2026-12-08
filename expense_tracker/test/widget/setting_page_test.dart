@@ -106,7 +106,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Logout'), findsWidgets);
-      expect(find.text('Are you sure you want to log out of Tracklet SaveBuddy?'), findsOneWidget);
+      expect(find.text('Are you sure you want to log out of Apna Hisab?'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Logout'));
       await tester.runAsync(() async {
