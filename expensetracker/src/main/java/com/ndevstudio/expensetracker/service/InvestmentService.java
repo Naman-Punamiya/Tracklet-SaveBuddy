@@ -12,8 +12,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class InvestmentService {
@@ -33,11 +36,36 @@ public class InvestmentService {
         return new ResponseEntity<>(investments, HttpStatus.OK);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<Investment> createInvestment(Authentication authentication, Investment newInvestment) {
         String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow();
+        User authUser = userRepository.findByEmail(email).orElseThrow();
+
+        String clientId;
+        try {
+            clientId = MoneyPrecision.normalizeOptionalClientId(newInvestment.getClientId());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+
+        if (clientId != null) {
+            User lockedUser = userRepository.findByIdForUpdate(authUser.getId()).orElseThrow();
+            Optional<Investment> existing = investmentRepository.findByUserAndClientId(lockedUser, clientId);
+            if (existing.isPresent()) {
+                return new ResponseEntity<>(existing.get(), HttpStatus.OK);
+            }
+            newInvestment.setUser(lockedUser);
+        } else {
+            newInvestment.setUser(authUser);
+        }
+
         newInvestment.setId(0);
-        newInvestment.setUser(user);
+        newInvestment.setClientId(clientId);
+        try {
+            newInvestment.setAmount(MoneyPrecision.normalizeLegacy(newInvestment.getAmount()));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
         Investment investment = investmentRepository.save(newInvestment);
         return new ResponseEntity<>(investment, HttpStatus.CREATED);
     }
@@ -55,7 +83,11 @@ public class InvestmentService {
                     HttpStatus.UNAUTHORIZED
             );
         }
-        oldInvestment.setAmount(newInvestment.getAmount());
+        try {
+            oldInvestment.setAmount(MoneyPrecision.normalizeLegacy(newInvestment.getAmount()));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
         oldInvestment.setDescription(newInvestment.getDescription());
         oldInvestment.setDate(newInvestment.getDate());
         investmentRepository.save(oldInvestment);

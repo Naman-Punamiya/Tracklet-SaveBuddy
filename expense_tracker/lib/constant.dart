@@ -8,3 +8,4 @@ String bookUrl = "$baseUrl/books/";
 String categoryUrl = "$baseUrl/categories/";
 String investmentUrl = "$baseUrl/investments/";
 String userUrl = "$baseUrl/api/users/";
+String syncMigrateUrl = "$baseUrl/api/sync/migrate";

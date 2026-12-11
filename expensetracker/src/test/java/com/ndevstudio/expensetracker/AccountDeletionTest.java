@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Base64;
 
@@ -128,7 +129,7 @@ public class AccountDeletionTest {
 
         Expense expense = new Expense();
         expense.setDescription("Dinner");
-        expense.setAmount(50.0);
+        expense.setAmount(new BigDecimal("50.00"));
         expense.setUser(user);
         expense.setBook(book);
         expense.setCategory(category);
@@ -150,7 +151,7 @@ public class AccountDeletionTest {
 
         Investment investment = new Investment();
         investment.setDescription("Mutual Fund");
-        investment.setAmount(1000.0);
+        investment.setAmount(new BigDecimal("1000.00"));
         investment.setUser(user);
         investment.setDate(LocalDateTime.now());
         investmentRepository.save(investment);
@@ -237,7 +238,7 @@ public class AccountDeletionTest {
 
         Expense expenseB = new Expense();
         expenseB.setDescription("Expense owned by User B referencing Book of A");
-        expenseB.setAmount(120.0);
+        expenseB.setAmount(new BigDecimal("120.00"));
         expenseB.setUser(userB);
         expenseB.setBook(bookA);
         expenseB.setCategory(categoryA);
@@ -273,7 +274,7 @@ public class AccountDeletionTest {
 
         Expense expense = new Expense();
         expense.setDescription("Rollback Expense");
-        expense.setAmount(200.0);
+        expense.setAmount(new BigDecimal("200.00"));
         expense.setUser(user);
         expense.setBook(book);
         expense.setCategory(cat);
@@ -282,7 +283,7 @@ public class AccountDeletionTest {
 
         Investment investment = new Investment();
         investment.setDescription("Rollback Investment");
-        investment.setAmount(500.0);
+        investment.setAmount(new BigDecimal("500.00"));
         investment.setUser(user);
         investment.setDate(LocalDateTime.now());
         investmentRepository.save(investment);

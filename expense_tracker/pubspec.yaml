@@ -45,6 +45,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   app_links: ^7.0.0
   package_info_plus: ^10.2.2
+  pdf: ^3.13.1
+  printing: ^5.15.1
 
 dev_dependencies:
   flutter_test:

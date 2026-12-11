@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
@@ -8,9 +7,10 @@ import 'package:expense_tracker/core/theme/app_spacing.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/pages/HomePage/investment_dialogs.dart';
 import 'package:expense_tracker/repositories/repository.dart';
-import 'package:expense_tracker/services/auth_storage_service.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
+import 'package:expense_tracker/services/money_utils.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -19,10 +19,12 @@ import 'package:intl/intl.dart';
 class InvestmentPage extends StatefulWidget {
   final String email;
   final String password;
+  final bool isGuest;
   const InvestmentPage({
     super.key,
     required this.email,
     this.password = '',
+    this.isGuest = false,
   });
 
   @override
@@ -39,6 +41,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
       TextEditingController();
   final TextEditingController searchController = TextEditingController();
   StreamSubscription<ConnectivityStatus>? _connectivitySubscription;
+  StreamSubscription<DatabaseChangeEvent>? _dbEventSubscription;
 
   List<dynamic> allInvestments = [];
   List<dynamic> filteredInvestments = [];
@@ -48,26 +51,44 @@ class _InvestmentPageState extends State<InvestmentPage> {
   final currencyFormat = NumberFormat.currency(
     locale: 'en_IN',
     symbol: '₹',
-    decimalDigits: 0,
+    decimalDigits: 2,
   );
 
-  String get basicAuth => AuthStorageService.instance.currentAuthToken.isNotEmpty
-      ? AuthStorageService.instance.currentAuthToken
-      : 'Basic ${base64Encode(utf8.encode('${widget.email}:${widget.password}'))}';
+  bool get _isGuestMode => widget.isGuest || AuthSessionService.instance.isGuest;
+
+  String get basicAuth => _isGuestMode
+      ? ''
+      : AuthSessionService.instance.resolveBasicAuthHeader(
+          email: widget.email,
+          password: widget.password,
+        );
 
   @override
   void initState() {
     super.initState();
     _investmentsFuture = fetchInvestments();
-    if (!SyncEngine.initialSyncStarted) {
+    if (!_isGuestMode &&
+        basicAuth.isNotEmpty &&
+        !SyncEngine.initialSyncStarted) {
       SyncEngine.markInitialSyncStarted();
       _triggerSync();
     }
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
+    _dbEventSubscription = AppDataEvents.stream.listen((event) {
+      if (!mounted) return;
+      if (event.type == DataChangeEvent.investmentAdded ||
+          event.type == DataChangeEvent.investmentUpdated ||
+          event.type == DataChangeEvent.investmentDeleted ||
+          event.type == DataChangeEvent.syncCompleted) {
+        _reloadInvestments();
+      }
+    });
     _connectivitySubscription = ConnectivityService.connectivityStream.listen((
       status,
     ) {
-      if (status != ConnectivityStatus.offline) {
+      if (status != ConnectivityStatus.offline &&
+          !_isGuestMode &&
+          basicAuth.isNotEmpty) {
         _triggerSync();
       }
     });
@@ -83,6 +104,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
   }
 
   Future<void> _triggerSync() async {
+    if (_isGuestMode || basicAuth.isEmpty) return;
     try {
       await SyncEngine.syncAll(basicAuth);
       if (mounted) {
@@ -93,6 +115,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
 
   @override
   void dispose() {
+    _dbEventSubscription?.cancel();
     SyncEngine.syncingNotifier.removeListener(_onSyncStatusChanged);
     _connectivitySubscription?.cancel();
     investmentDescriptionController.dispose();
@@ -112,23 +135,13 @@ class _InvestmentPageState extends State<InvestmentPage> {
   }
 
   Future<void> addInvestment(String description, double amount) async {
-    final nowStr = DateTime.now().toIso8601String();
-    final Map<String, dynamic> newRow = {
-      'id': DateTime.now().millisecondsSinceEpoch,
-      'description': description,
-      'amount': amount,
-      'created_at': nowStr,
-      'updated_at': nowStr,
-      'synced': 0,
-    };
-
     await investmentRepo.addInvestment(description, amount, basicAuth);
-
+    final fresh = await fetchInvestments();
     if (mounted) {
       setState(() {
-        allInvestments = [newRow, ...allInvestments];
-        filteredInvestments = List.from(allInvestments);
-        _investmentsFuture = Future.value(allInvestments);
+        allInvestments = fresh;
+        filteredInvestments = List.from(fresh);
+        _investmentsFuture = Future.value(fresh);
       });
     }
   }
@@ -146,11 +159,13 @@ class _InvestmentPageState extends State<InvestmentPage> {
   }
 
   double _calculateTotalInvested(List<dynamic> items) {
-    double total = 0.0;
-    for (var item in items) {
-      total += (item['amount'] as num?)?.toDouble() ?? 0.0;
+    int totalMinor = 0;
+    for (final item in items) {
+      totalMinor += item is Map
+          ? MoneyUtils.rowMinorUnits(item)
+          : MoneyUtils.toMinorUnits(item['amount']);
     }
-    return total;
+    return MoneyUtils.fromMinorUnits(totalMinor);
   }
 
   static const List<Color> _chartPalette = [
@@ -167,7 +182,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
   ];
 
   Map<String, double> _getCategoryBreakdown(List<dynamic> items) {
-    final Map<String, double> breakdown = {};
+    final Map<String, int> breakdownMinor = {};
     if (items.isEmpty) {
       return {
         "Mutual funds": 169000.0,
@@ -179,14 +194,14 @@ class _InvestmentPageState extends State<InvestmentPage> {
     for (var item in items) {
       if (item is Map<String, dynamic>) {
         final String rawName = (item['description'] ?? 'Asset').toString();
-        final amt = (item['amount'] as num?)?.toDouble() ?? 0.0;
-        if (amt > 0) {
+        final int minor = MoneyUtils.rowMinorUnits(item);
+        if (minor > 0) {
           final category = InvestmentCategoryHelper.resolveCategory(rawName);
-          breakdown[category] = (breakdown[category] ?? 0.0) + amt;
+          breakdownMinor[category] = (breakdownMinor[category] ?? 0) + minor;
         }
       }
     }
-    return breakdown;
+    return breakdownMinor.map((k, minor) => MapEntry(k, MoneyUtils.fromMinorUnits(minor)));
   }
 
   Widget _buildLegendRow({
@@ -351,7 +366,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
     final currencyFmt = NumberFormat.currency(
       locale: 'en_IN',
       symbol: '₹',
-      decimalDigits: amount % 1 == 0 ? 0 : 2,
+      decimalDigits: 2,
     );
     final formattedAmount = currencyFmt.format(amount);
 
@@ -841,16 +856,16 @@ class _InvestmentPageState extends State<InvestmentPage> {
   }
 
   Map<String, double> generateInvestmentTotals(List<dynamic> investments) {
-    final Map<String, double> totals = {};
+    final Map<String, int> totalsMinor = {};
 
     for (final item in investments) {
       final String name = (item['description'] ?? 'Unknown').toString();
-
-      final double amount = (item['amount'] as num?)?.toDouble() ?? 0.0;
-
-      totals.update(name, (value) => value + amount, ifAbsent: () => amount);
+      final int minor = item is Map
+          ? MoneyUtils.rowMinorUnits(item)
+          : MoneyUtils.toMinorUnits(item['amount']);
+      totalsMinor.update(name, (value) => value + minor, ifAbsent: () => minor);
     }
 
-    return totals;
+    return totalsMinor.map((key, minor) => MapEntry(key, MoneyUtils.fromMinorUnits(minor)));
   }
 }

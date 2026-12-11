@@ -13,8 +13,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ExpenseService {
@@ -56,13 +58,36 @@ public class ExpenseService {
         return new ResponseEntity<>(expenses, HttpStatus.OK);
     }
 
-    // Create expense with verified owner and verified book/category relationships
+    // Create expense with verified owner, verified book/category relationships, and idempotent clientId
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<?> createExpense(Expense newExpense, Authentication authentication) {
         String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow();
+        User authUser = userRepository.findByEmail(email).orElseThrow();
+
+        String clientId;
+        try {
+            clientId = MoneyPrecision.normalizeOptionalClientId(newExpense.getClientId());
+        } catch (IllegalArgumentException ex) {
+            return new ResponseEntity<>(ex.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+
+        User user = authUser;
+        if (clientId != null) {
+            user = userRepository.findByIdForUpdate(authUser.getId()).orElseThrow();
+            Optional<Expense> existing = expenseRepository.findByUserAndClientId(user, clientId);
+            if (existing.isPresent()) {
+                return new ResponseEntity<>(existing.get(), HttpStatus.OK);
+            }
+        }
 
         // Prevent client-supplied ID from performing merge/overwrite
         newExpense.setId(0);
+        newExpense.setClientId(clientId);
+        try {
+            newExpense.setAmount(MoneyPrecision.normalizeLegacy(newExpense.getAmount()));
+        } catch (IllegalArgumentException ex) {
+            return new ResponseEntity<>(ex.getMessage(), HttpStatus.BAD_REQUEST);
+        }
 
         // Validate Book if supplied
         if (newExpense.getBook() != null && newExpense.getBook().getId() != null) {
@@ -131,7 +156,11 @@ public class ExpenseService {
             }
         }
 
-        oldExpense.setAmount(newExpense.getAmount());
+        try {
+            oldExpense.setAmount(MoneyPrecision.normalizeLegacy(newExpense.getAmount()));
+        } catch (IllegalArgumentException ex) {
+            return new ResponseEntity<>(ex.getMessage(), HttpStatus.BAD_REQUEST);
+        }
         oldExpense.setDescription(newExpense.getDescription());
         oldExpense.setCredit(newExpense.isCredit());
         oldExpense.setDate(newExpense.getDate());

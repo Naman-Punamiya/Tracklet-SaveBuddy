@@ -1,13 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
+import 'package:expense_tracker/custom_widgets/download_pdf_button.dart';
 import 'package:expense_tracker/custom_widgets/pending_deletion_banner.dart';
+import 'package:expense_tracker/pages/HomePage/Expenses/inside_book_page.dart';
 import 'package:expense_tracker/repositories/repository.dart';
-import 'package:expense_tracker/services/auth_storage_service.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -41,15 +42,18 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
   int _pendingDeletionsCount = 0;
   bool _isRetryingSync = false;
 
-  String get basicAuth => AuthStorageService.instance.currentAuthToken.isNotEmpty
-      ? AuthStorageService.instance.currentAuthToken
-      : 'Basic ${base64Encode(utf8.encode('${widget.email}:${widget.password}'))}';
+  String get basicAuth => AuthSessionService.instance.resolveBasicAuthHeader(
+        email: widget.email,
+        password: widget.password,
+      );
 
   @override
   void initState() {
     super.initState();
     _loadBooks();
-    if (!SyncEngine.initialSyncStarted) {
+    if (!AuthSessionService.instance.isGuest &&
+        basicAuth.isNotEmpty &&
+        !SyncEngine.initialSyncStarted) {
       SyncEngine.markInitialSyncStarted();
       _triggerSync();
     }
@@ -70,6 +74,7 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
   }
 
   Future<void> _triggerSync() async {
+    if (AuthSessionService.instance.isGuest || basicAuth.isEmpty) return;
     await SyncEngine.syncAll(basicAuth);
     if (mounted) {
       _loadBooks();
@@ -142,8 +147,47 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
           children: [
             Text("Book Name: $bookName", style: AppTextTheme.bodyLargeFor(context)),
             const SizedBox(height: 6),
-            if (bookSubtitle.isNotEmpty)
+            if (bookSubtitle.isNotEmpty) ...[
               Text("Book Subtitle: $bookSubtitle", style: AppTextTheme.bodyMediumFor(context)),
+              const SizedBox(height: 10),
+            ] else
+              const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                DownloadPdfButton(
+                  bookId: item['id'].toString(),
+                  bookName: bookName,
+                  compact: true,
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => BookInsideHomePage(
+                          bookId: item['id'].toString(),
+                          bookName: bookName,
+                          email: widget.email,
+                          password: widget.password,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                  label: const Text('Open Book'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: context.appPrimary,
+                    side: BorderSide(color: context.appPrimary.withValues(alpha: 0.4)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
         actions: [
@@ -213,7 +257,12 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
   }
 
   Future<void> _retryPendingDeletes() async {
-    if (_isRetryingSync || SyncEngine.isSyncing) return;
+    if (AuthSessionService.instance.isGuest ||
+        basicAuth.isEmpty ||
+        _isRetryingSync ||
+        SyncEngine.isSyncing) {
+      return;
+    }
     setState(() {
       _isRetryingSync = true;
     });

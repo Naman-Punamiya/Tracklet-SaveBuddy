@@ -1,25 +1,32 @@
-import 'dart:convert';
-
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/features/expense_import/parser/parser_manager.dart';
 import 'package:expense_tracker/keep_alive_service.dart';
 import 'package:expense_tracker/pages/HomePage/book_page.dart';
 import 'package:expense_tracker/pages/HomePage/investment_page.dart';
 import 'package:expense_tracker/pages/HomePage/setting_page.dart';
-import 'package:expense_tracker/services/auth_storage_service.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/share_intent_service.dart';
 import 'package:flutter/material.dart';
 
 class HomePage extends StatefulWidget {
-  final int userId;
+  final int? userId;
   final String email;
   final String password;
+  final bool isGuest;
+
   const HomePage({
     super.key,
-    required this.userId,
-    required this.email,
+    this.userId,
+    this.email = '',
     this.password = '',
+    this.isGuest = false,
   });
+
+  const HomePage.guest({super.key})
+      : userId = null,
+        email = '',
+        password = '',
+        isGuest = true;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -27,9 +34,15 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int currentIndex = 0;
-  String get basicAuth => AuthStorageService.instance.currentAuthToken.isNotEmpty
-      ? AuthStorageService.instance.currentAuthToken
-      : 'Basic ${base64Encode(utf8.encode('${widget.email}:${widget.password}'))}';
+
+  bool get _isGuestMode => widget.isGuest || AuthSessionService.instance.isGuest;
+
+  String get basicAuth => _isGuestMode
+      ? ''
+      : AuthSessionService.instance.resolveBasicAuthHeader(
+          email: widget.email,
+          password: widget.password,
+        );
 
   @override
   void initState() {
@@ -57,12 +70,28 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool guestMode = _isGuestMode;
+    final String safeEmail = guestMode ? '' : widget.email;
+    final String safePassword = guestMode ? '' : widget.password;
+
     final List<Widget> pages = [
-      BookPage(email: widget.email, password: widget.password),
+      BookPage(
+        email: safeEmail,
+        password: safePassword,
+        isGuest: guestMode,
+      ),
 
-      InvestmentPage(email: widget.email, password: widget.password),
+      InvestmentPage(
+        email: safeEmail,
+        password: safePassword,
+        isGuest: guestMode,
+      ),
 
-      SettingPage(email: widget.email, password: widget.password),
+      SettingPage(
+        email: safeEmail,
+        password: safePassword,
+        isGuest: guestMode,
+      ),
     ];
 
     final navBg = isDark ? AppColors.darkSurface : const Color(0xFFF0EDE4);

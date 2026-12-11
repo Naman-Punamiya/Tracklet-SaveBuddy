@@ -8,6 +8,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     DatabaseHelper.testDatabasePath = inMemoryDatabasePath;
+    DatabaseHelper.allowUninitializedWritesForTesting = true;
   });
 
   setUp(() async {

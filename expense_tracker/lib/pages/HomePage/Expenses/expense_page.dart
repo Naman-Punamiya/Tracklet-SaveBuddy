@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,10 +7,12 @@ import 'package:intl/intl.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
+import 'package:expense_tracker/custom_widgets/download_pdf_button.dart';
 import 'package:expense_tracker/repositories/repository.dart';
-import 'package:expense_tracker/services/auth_storage_service.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
+import 'package:expense_tracker/services/money_utils.dart';
 
 import 'package:expense_tracker/pages/HomePage/Expenses/add_edit_expense_sheet.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/expense_filter_sheet.dart';
@@ -63,9 +64,10 @@ class _ExpensePageState extends State<ExpensePage> {
   bool isCredit = false;
   bool isSaving = false;
 
-  String get basicAuth => AuthStorageService.instance.currentAuthToken.isNotEmpty
-      ? AuthStorageService.instance.currentAuthToken
-      : 'Basic ${base64Encode(utf8.encode('${widget.email}:${widget.password}'))}';
+  String get basicAuth => AuthSessionService.instance.resolveBasicAuthHeader(
+        email: widget.email,
+        password: widget.password,
+      );
 
   @override
   void initState() {
@@ -516,54 +518,65 @@ class _ExpensePageState extends State<ExpensePage> {
             ],
           ),
         ),
-        GestureDetector(
-          onTap: () {
-            showModalBottomSheet(
-              context: context,
-              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              builder: (ctx) => ExpenseFilterSheet(
-                categories: categories,
-                bookName: widget.bookName,
-                initialCategory: selectedFilterCategory,
-                initialType: selectedFilterType,
-                initialDateFilter: selectedDateFilter,
-                initialSort: selectedSort,
-                onApply: (date, type, sort, category) {
-                  setState(() {
-                    selectedDateFilter = date;
-                    selectedFilterType = type;
-                    selectedSort = sort;
-                    selectedFilterCategory = category;
-                    _updateFilteredExpenses();
-                  });
-                },
-                onReset: () {
-                  setState(() {
-                    selectedFilterCategory = "All";
-                    selectedFilterType = "All";
-                    selectedDateFilter = "All";
-                    selectedSort = "Newest";
-                    _updateFilteredExpenses();
-                  });
-                },
-              ),
-            );
-          },
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-            child: Text(
-              "Filter",
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.primaryAccent : AppColors.primary,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DownloadPdfButton(
+              bookId: widget.bookId,
+              bookName: widget.bookName,
+              compact: true,
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  ),
+                  builder: (ctx) => ExpenseFilterSheet(
+                    categories: categories,
+                    bookName: widget.bookName,
+                    initialCategory: selectedFilterCategory,
+                    initialType: selectedFilterType,
+                    initialDateFilter: selectedDateFilter,
+                    initialSort: selectedSort,
+                    onApply: (date, type, sort, category) {
+                      setState(() {
+                        selectedDateFilter = date;
+                        selectedFilterType = type;
+                        selectedSort = sort;
+                        selectedFilterCategory = category;
+                        _updateFilteredExpenses();
+                      });
+                    },
+                    onReset: () {
+                      setState(() {
+                        selectedFilterCategory = "All";
+                        selectedFilterType = "All";
+                        selectedDateFilter = "All";
+                        selectedSort = "Newest";
+                        _updateFilteredExpenses();
+                      });
+                    },
+                  ),
+                );
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                child: Text(
+                  "Filter",
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? AppColors.primaryAccent : AppColors.primary,
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ],
     );
@@ -1005,15 +1018,18 @@ class _ExpensePageState extends State<ExpensePage> {
   }
 
   double calculateTotal(List<dynamic> expenses, bool credit) {
-    return expenses.fold(0.0, (total, item) {
+    int totalMinor = 0;
+    for (final item in expenses) {
       final isCreditExpense = item['credit'] == 1 ||
           item['credit'] == true ||
           item['credit'].toString().toLowerCase() == 'true';
       if (isCreditExpense == credit) {
-        return total + ((item['amount'] as num?)?.toDouble() ?? 0.0);
+        totalMinor += item is Map
+            ? MoneyUtils.rowMinorUnits(item)
+            : MoneyUtils.toMinorUnits(item['amount']);
       }
-      return total;
-    });
+    }
+    return MoneyUtils.fromMinorUnits(totalMinor);
   }
 
   void _showAddExpenseDialog() {

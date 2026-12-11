@@ -8,6 +8,7 @@ import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/keep_alive_service.dart';
 import 'package:expense_tracker/pages/HomePage/setting_page.dart';
 import 'package:expense_tracker/repositories/repository.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:expense_tracker/services/notification_service.dart';
@@ -55,7 +56,12 @@ void main() {
   Future<void> seedLocalData(WidgetTester tester) async {
     final now = DateTime.now().toIso8601String();
     await tester.runAsync(() async {
-      await DatabaseHelper.instance.insertLocalBook({
+      await AuthSessionService.instance.setAuthenticatedSession(
+        userId: 42,
+        email: 'user@savebuddy.app',
+        password: 'password123',
+      );
+      final bookId = await DatabaseHelper.instance.insertLocalBook({
         'name': 'Personal Ledger',
         'subtitle': 'Daily',
         'archived': 0,
@@ -68,14 +74,11 @@ void main() {
         'amount': 4.5,
         'credit': 0,
         'date': now,
+        'book_id': bookId,
         'created_at': now,
         'updated_at': now,
         'synced': 1,
       });
-      await AuthStorageService.instance.saveCredentials(
-        email: 'user@savebuddy.app',
-        password: 'password123',
-      );
     });
   }
 
@@ -413,6 +416,199 @@ void main() {
       expect(didPop, isFalse); // Root route cannot be popped; previous stack was removed
       expect(find.text('Settings'), findsNothing);
       expect(find.text('Go to Settings'), findsNothing);
+    });
+
+    testWidgets('9. Account deletion clears ONLY authenticated user scope and preserves guest, legacy_unresolved, other users, and their pending deletions', (WidgetTester tester) async {
+      final now = DateTime.now().toIso8601String();
+      await tester.runAsync(() async {
+        final dbHelper = DatabaseHelper.instance;
+        await AuthSessionService.instance.setAuthenticatedSession(
+          userId: 42,
+          email: 'user@savebuddy.app',
+          password: 'password123',
+        );
+
+        // Authenticated user (user:42) records + pending deletion
+        final authBookId = await dbHelper.insertLocalBook({
+          'name': 'User 42 Book',
+          'archived': 0,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 1,
+        }, ownerScope: 'user:42');
+        await dbHelper.insertLocalExpense({
+          'description': 'User 42 Expense',
+          'amount': 15.25,
+          'credit': 0,
+          'date': now,
+          'book_id': authBookId,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 1,
+        }, ownerScope: 'user:42');
+        await dbHelper.insertLocalInvestment({
+          'description': 'User 42 SIP',
+          'amount': 500.0,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 1,
+        }, ownerScope: 'user:42');
+        await dbHelper.logPendingDelete('books', 4201, ownerScope: 'user:42');
+
+        // Guest records
+        final guestBookId = await dbHelper.insertLocalBook({
+          'name': 'Guest Local Book',
+          'archived': 0,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 0,
+        }, ownerScope: 'guest');
+        await dbHelper.insertLocalExpense({
+          'description': 'Guest Snack',
+          'amount': 3.75,
+          'credit': 0,
+          'date': now,
+          'book_id': guestBookId,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 0,
+        }, ownerScope: 'guest');
+
+        // legacy_unresolved records + legacy pending deletion
+        final legacyBookId = await dbHelper.insertLocalBook({
+          'name': 'Legacy Unresolved Book',
+          'archived': 0,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 0,
+        }, ownerScope: 'legacy_unresolved');
+        await dbHelper.insertLocalExpense({
+          'description': 'Legacy Expense',
+          'amount': 99.50,
+          'credit': 0,
+          'date': now,
+          'book_id': legacyBookId,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 0,
+        }, ownerScope: 'legacy_unresolved');
+        await dbHelper.logPendingDelete(
+          'expenses',
+          7701,
+          ownerScope: 'legacy_unresolved',
+        );
+        await dbHelper.setAppMeta(
+          DatabaseHelper.metaLegacyUnresolvedEmail,
+          'legacy@savebuddy.app',
+        );
+
+        // Other authenticated user (user:99) records + pending deletion
+        await dbHelper.insertLocalBook({
+          'name': 'Other User 99 Book',
+          'archived': 0,
+          'created_at': now,
+          'updated_at': now,
+          'synced': 1,
+        }, ownerScope: 'user:99');
+        await dbHelper.logPendingDelete('books', 9901, ownerScope: 'user:99');
+      });
+
+      final fakeClient = FakeHttpClient((request) async => http.Response('', 204));
+      final repo = UserRepository(client: fakeClient);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingPage(
+            email: 'user@savebuddy.app',
+            password: 'password123',
+            userRepo: repo,
+          ),
+        ),
+      );
+      await pumpAsyncFrames(tester);
+
+      final deleteTile = find.text('Delete Account');
+      await tester.ensureVisible(deleteTile);
+      await tester.tap(deleteTile);
+      await pumpAsyncFrames(tester);
+
+      await tester.tap(find.text('Delete Permanently'));
+      await pumpAsyncFrames(tester, count: 12, ms: 50);
+
+      await tester.runAsync(() async {
+        final dbHelper = DatabaseHelper.instance;
+        // User 42 cleared
+        expect(await dbHelper.getLocalBooks(archived: 0, ownerScope: 'user:42'), isEmpty);
+        expect(await dbHelper.getAllExpenses(ownerScope: 'user:42'), isEmpty);
+        expect(await dbHelper.getLocalInvestments(ownerScope: 'user:42'), isEmpty);
+        expect(await dbHelper.getPendingDeletes(ownerScope: 'user:42'), isEmpty);
+
+        // Guest preserved
+        final guestBooks = await dbHelper.getLocalBooks(archived: 0, ownerScope: 'guest');
+        expect(guestBooks.length, 1);
+        expect(guestBooks.first['name'], 'Guest Local Book');
+        expect(await dbHelper.getAllExpenses(ownerScope: 'guest'), hasLength(1));
+
+        // legacy_unresolved + pending delete preserved
+        final legacySummary = await dbHelper.getLegacyUnresolvedSummary();
+        expect(legacySummary.booksCount, 1);
+        expect(legacySummary.expensesCount, 1);
+        expect(legacySummary.pendingDeletesCount, 1);
+        expect(legacySummary.legacyEmail, 'legacy@savebuddy.app');
+
+        // Other user (user:99) + pending delete preserved
+        final otherBooks = await dbHelper.getLocalBooks(archived: 0, ownerScope: 'user:99');
+        expect(otherBooks.length, 1);
+        expect(otherBooks.first['name'], 'Other User 99 Book');
+        final otherPending = await dbHelper.getPendingDeletes(ownerScope: 'user:99');
+        expect(otherPending.length, 1);
+        expect(otherPending.first['server_id'], 9901);
+      });
+    });
+
+    testWidgets('10. Offline account deletion aborts safely without HTTP calls and preserves user records and pending deletions', (WidgetTester tester) async {
+      ConnectivityService.mockStatus = ConnectivityStatus.offline;
+      await seedLocalData(tester);
+      await tester.runAsync(() async {
+        await DatabaseHelper.instance.logPendingDelete(
+          'books',
+          4299,
+          ownerScope: 'user:42',
+        );
+      });
+
+      final fakeClient = FakeHttpClient((request) async => http.Response('', 204));
+      final repo = UserRepository(client: fakeClient);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingPage(
+            email: 'user@savebuddy.app',
+            password: 'password123',
+            userRepo: repo,
+          ),
+        ),
+      );
+      await pumpAsyncFrames(tester);
+
+      final deleteTile = find.text('Delete Account');
+      await tester.ensureVisible(deleteTile);
+      await tester.tap(deleteTile);
+      await pumpAsyncFrames(tester);
+
+      await tester.tap(find.text('Delete Permanently'));
+      await pumpAsyncFrames(tester, count: 12, ms: 50);
+
+      expect(fakeClient.requestCount, 0);
+      expect(AuthStorageService.instance.currentEmail, 'user@savebuddy.app');
+      expect(find.text('Failed to delete account. Please check your connection and try again.'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        final dbHelper = DatabaseHelper.instance;
+        expect(await dbHelper.getLocalBooks(archived: 0, ownerScope: 'user:42'), hasLength(1));
+        expect(await dbHelper.getAllExpenses(ownerScope: 'user:42'), hasLength(1));
+        expect(await dbHelper.getPendingDeletes(ownerScope: 'user:42'), hasLength(1));
+      });
     });
   });
 }

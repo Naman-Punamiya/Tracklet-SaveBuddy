@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
@@ -86,21 +87,21 @@ public class FinancialAuthorizationSecurityTest {
 
         Expense expA1 = new Expense();
         expA1.setDescription("UserA Expense 1");
-        expA1.setAmount(100.0);
+        expA1.setAmount(new BigDecimal("100.00"));
         expA1.setUser(userA);
         expA1.setDate(LocalDateTime.now());
         expenseRepository.save(expA1);
 
         Expense expA2 = new Expense();
         expA2.setDescription("UserA Expense 2");
-        expA2.setAmount(200.0);
+        expA2.setAmount(new BigDecimal("200.00"));
         expA2.setUser(userA);
         expA2.setDate(LocalDateTime.now());
         expenseRepository.save(expA2);
 
         Expense expB1 = new Expense();
         expB1.setDescription("UserB Secret Expense");
-        expB1.setAmount(999.0);
+        expB1.setAmount(new BigDecimal("999.00"));
         expB1.setUser(userB);
         expB1.setDate(LocalDateTime.now());
         expenseRepository.save(expB1);
@@ -133,7 +134,7 @@ public class FinancialAuthorizationSecurityTest {
 
         Expense expB = new Expense();
         expB.setDescription("UserB Expense in Book");
-        expB.setAmount(50.0);
+        expB.setAmount(new BigDecimal("50.00"));
         expB.setBook(bookB);
         expB.setUser(userB);
         expB.setDate(LocalDateTime.now());
@@ -151,7 +152,7 @@ public class FinancialAuthorizationSecurityTest {
 
         Expense expB = new Expense();
         expB.setDescription("Original UserB Expense");
-        expB.setAmount(50.0);
+        expB.setAmount(new BigDecimal("50.00"));
         expB.setUser(userB);
         expB.setDate(LocalDateTime.now());
         expB = expenseRepository.save(expB);
@@ -164,7 +165,7 @@ public class FinancialAuthorizationSecurityTest {
 
         Expense check = expenseRepository.findById(expB.getId()).orElseThrow();
         assertEquals("Original UserB Expense", check.getDescription());
-        assertEquals(50.0, check.getAmount());
+        assertEquals(0, new BigDecimal("50.00").compareTo(check.getAmount()));
     }
 
     @Test
@@ -174,7 +175,7 @@ public class FinancialAuthorizationSecurityTest {
 
         Expense expB = new Expense();
         expB.setDescription("UserB Expense to preserve");
-        expB.setAmount(75.0);
+        expB.setAmount(new BigDecimal("75.00"));
         expB.setUser(userB);
         expB.setDate(LocalDateTime.now());
         expB = expenseRepository.save(expB);
@@ -247,7 +248,7 @@ public class FinancialAuthorizationSecurityTest {
 
         Expense expA = new Expense();
         expA.setDescription("Legitimate UserA Expense");
-        expA.setAmount(30.0);
+        expA.setAmount(new BigDecimal("30.00"));
         expA.setBook(bookA);
         expA.setCategory(catA);
         expA.setUser(userA);
@@ -380,7 +381,7 @@ public class FinancialAuthorizationSecurityTest {
                 .andExpect(status().isOk());
 
         Expense updated = expenseRepository.findById(createdId).orElseThrow();
-        assertEquals(55.0, updated.getAmount());
+        assertEquals(0, new BigDecimal("55.00").compareTo(updated.getAmount()));
         assertEquals("Updated Lunch", updated.getDescription());
 
         mockMvc.perform(delete("/expenses/delete/" + createdId)
@@ -465,7 +466,7 @@ public class FinancialAuthorizationSecurityTest {
 
         Investment invB = new Investment();
         invB.setDescription("UserB Portfolio");
-        invB.setAmount(50000.0);
+        invB.setAmount(new BigDecimal("50000.00"));
         invB.setDate(LocalDateTime.now());
         invB.setUser(userB);
         invB = investmentRepository.save(invB);
@@ -484,12 +485,12 @@ public class FinancialAuthorizationSecurityTest {
 
         Investment preservedB = investmentRepository.findById(invB.getId()).orElseThrow();
         assertEquals("UserB Portfolio", preservedB.getDescription());
-        assertEquals(50000.0, preservedB.getAmount());
+        assertEquals(0, new BigDecimal("50000.00").compareTo(preservedB.getAmount()));
         assertEquals(userB.getId(), preservedB.getUser().getId());
 
         Investment createdInvA = investmentRepository.findById(createdId).orElseThrow();
         assertEquals("Hijacked Investment", createdInvA.getDescription());
-        assertEquals(1.0, createdInvA.getAmount());
+        assertEquals(0, new BigDecimal("1.00").compareTo(createdInvA.getAmount()));
         assertEquals(userA.getId(), createdInvA.getUser().getId());
     }
 

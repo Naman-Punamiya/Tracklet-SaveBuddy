@@ -16,5 +16,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     Optional<Book> findByIdAndUser(Long id, User user);
 
+    Optional<Book> findByUserAndClientId(User user, String clientId);
+
     void deleteByUser(User user);
 }

@@ -12,8 +12,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class BookService {
@@ -43,12 +45,32 @@ public class BookService {
         return new ResponseEntity<>(books,HttpStatus.OK);
     }
 
-    //Create
+    //Create (idempotent when clientId is provided)
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<Book> createBook(Book newBook, Authentication authentication) {
         String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow();
+        User authUser = userRepository.findByEmail(email).orElseThrow();
+
+        String clientId;
+        try {
+            clientId = MoneyPrecision.normalizeOptionalClientId(newBook.getClientId());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+
+        if (clientId != null) {
+            User lockedUser = userRepository.findByIdForUpdate(authUser.getId()).orElseThrow();
+            Optional<Book> existing = bookRepository.findByUserAndClientId(lockedUser, clientId);
+            if (existing.isPresent()) {
+                return new ResponseEntity<>(existing.get(), HttpStatus.OK);
+            }
+            newBook.setUser(lockedUser);
+        } else {
+            newBook.setUser(authUser);
+        }
+
         newBook.setId(null);
-        newBook.setUser(user);
+        newBook.setClientId(clientId);
         Book b = bookRepository.save(newBook);
         return new ResponseEntity<>(b, HttpStatus.CREATED);
     }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
@@ -10,7 +9,7 @@ import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/category_icon.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/category_dialogs.dart';
 import 'package:expense_tracker/repositories/repository.dart';
-import 'package:expense_tracker/services/auth_storage_service.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:flutter/material.dart';
 
@@ -49,9 +48,10 @@ class _CategoryPageState extends State<CategoryPage> {
   CategoryIcon selectedIcon = CategoryIcon("Food", Icons.restaurant_rounded);
   late Future<List<dynamic>> _iconsFuture;
 
-  String get basicAuth => AuthStorageService.instance.currentAuthToken.isNotEmpty
-      ? AuthStorageService.instance.currentAuthToken
-      : 'Basic ${base64Encode(utf8.encode('${widget.email}:${widget.password}'))}';
+  String get basicAuth => AuthSessionService.instance.resolveBasicAuthHeader(
+        email: widget.email,
+        password: widget.password,
+      );
 
   final CategoryRepository categoryRepo = CategoryRepository();
 
@@ -62,13 +62,17 @@ class _CategoryPageState extends State<CategoryPage> {
   void initState() {
     super.initState();
     _iconsFuture = fetchCategories();
-    if (!SyncEngine.initialSyncStarted) {
+    if (!AuthSessionService.instance.isGuest &&
+        basicAuth.isNotEmpty &&
+        !SyncEngine.initialSyncStarted) {
       SyncEngine.markInitialSyncStarted();
       _triggerSync();
     }
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
     _connectivitySubscription = ConnectivityService.connectivityStream.listen((status) {
-      if (status != ConnectivityStatus.offline) {
+      if (status != ConnectivityStatus.offline &&
+          !AuthSessionService.instance.isGuest &&
+          basicAuth.isNotEmpty) {
         _triggerSync();
       }
     });
@@ -92,6 +96,7 @@ class _CategoryPageState extends State<CategoryPage> {
   }
 
   Future<void> _triggerSync() async {
+    if (AuthSessionService.instance.isGuest || basicAuth.isEmpty) return;
     await SyncEngine.syncAll(basicAuth);
     if (mounted) {
       _reloadCategories();

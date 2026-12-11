@@ -10,8 +10,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class CategoryService {
@@ -32,12 +35,32 @@ public class CategoryService {
         return new ResponseEntity<>(categories, HttpStatus.OK);
     }
 
-    //Create
+    //Create (idempotent when clientId is provided)
+    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<Category> createCategory(Category newCategory, Authentication authentication) {
         String email = authentication.getName();
-        User user = userRepository.findByEmail(email).orElseThrow();
+        User authUser = userRepository.findByEmail(email).orElseThrow();
+
+        String clientId;
+        try {
+            clientId = MoneyPrecision.normalizeOptionalClientId(newCategory.getClientId());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+
+        if (clientId != null) {
+            User lockedUser = userRepository.findByIdForUpdate(authUser.getId()).orElseThrow();
+            Optional<Category> existing = categoryRepository.findByUserAndClientId(lockedUser, clientId);
+            if (existing.isPresent()) {
+                return new ResponseEntity<>(existing.get(), HttpStatus.OK);
+            }
+            newCategory.setUser(lockedUser);
+        } else {
+            newCategory.setUser(authUser);
+        }
+
         newCategory.setId(null);
-        newCategory.setUser(user);
+        newCategory.setClientId(clientId);
         Category c = categoryRepository.save(newCategory);
         return new ResponseEntity<>(c, HttpStatus.CREATED);
     }

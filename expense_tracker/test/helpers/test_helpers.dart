@@ -1,4 +1,5 @@
 import 'package:expense_tracker/database/database_helper.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
@@ -13,6 +14,7 @@ void setupTestDatabase() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
   DatabaseHelper.testDatabasePath = inMemoryDatabasePath;
+  DatabaseHelper.allowUninitializedWritesForTesting = true;
   ConnectivityService.mockStatus = ConnectivityStatus.offline;
   ConnectivityService.mockStreamController = null;
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -33,13 +35,16 @@ void setupTestSecureStorage([Map<String, String>? initialValues]) {
 }
 
 Future<void> resetTestDatabase() async {
+  DatabaseHelper.testMigrationIdentityContext = null;
   DatabaseHelper.resetDatabase();
+  AuthSessionService.instance.resetForTesting();
   final db = await DatabaseHelper.instance.database;
   await db.delete('expenses');
   await db.delete('books');
   await db.delete('categories');
   await db.delete('investments');
   await db.delete('pending_sync');
+  await db.delete('app_meta');
 }
 
 void setupTestSharedPreferences({Map<String, Object> initialValues = const {}}) {

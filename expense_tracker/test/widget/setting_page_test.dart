@@ -1,3 +1,4 @@
+import 'package:expense_tracker/pages/Auth/welcome_page.dart';
 import 'package:expense_tracker/pages/HomePage/setting_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,8 +115,9 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      // Navigation back to LoginPage
-      expect(find.text('Welcome Back'), findsOneWidget);
+      // Navigation back to WelcomePage
+      expect(find.byType(WelcomePage), findsOneWidget);
+      expect(find.text('Continue as Guest'), findsOneWidget);
 
       // Verify SharedPreferences cleared
       final prefs = await SharedPreferences.getInstance();

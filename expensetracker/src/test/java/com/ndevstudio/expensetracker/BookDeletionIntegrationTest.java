@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Base64;
@@ -96,7 +97,7 @@ public class BookDeletionIntegrationTest {
 
         Expense exp1 = new Expense();
         exp1.setDescription("Flight Ticket");
-        exp1.setAmount(600.0);
+        exp1.setAmount(new BigDecimal("600.00"));
         exp1.setDate(LocalDateTime.now());
         exp1.setUser(user);
         exp1.setBook(book);
@@ -104,7 +105,7 @@ public class BookDeletionIntegrationTest {
 
         Expense exp2 = new Expense();
         exp2.setDescription("Hotel Booking");
-        exp2.setAmount(450.0);
+        exp2.setAmount(new BigDecimal("450.00"));
         exp2.setDate(LocalDateTime.now());
         exp2.setUser(user);
         exp2.setBook(book);
@@ -163,7 +164,7 @@ public class BookDeletionIntegrationTest {
 
         Expense expense = new Expense();
         expense.setDescription("Alice Expense");
-        expense.setAmount(75.0);
+        expense.setAmount(new BigDecimal("75.00"));
         expense.setDate(LocalDateTime.now());
         expense.setUser(userAlice);
         expense.setBook(aliceBook);
@@ -192,7 +193,7 @@ public class BookDeletionIntegrationTest {
 
         Expense b1Exp1 = new Expense();
         b1Exp1.setDescription("B1 Item 1");
-        b1Exp1.setAmount(50.0);
+        b1Exp1.setAmount(new BigDecimal("50.00"));
         b1Exp1.setDate(LocalDateTime.now());
         b1Exp1.setUser(user);
         b1Exp1.setBook(book1);
@@ -200,7 +201,7 @@ public class BookDeletionIntegrationTest {
 
         Expense b1Exp2 = new Expense();
         b1Exp2.setDescription("B1 Item 2");
-        b1Exp2.setAmount(100.0);
+        b1Exp2.setAmount(new BigDecimal("100.00"));
         b1Exp2.setDate(LocalDateTime.now());
         b1Exp2.setUser(user);
         b1Exp2.setBook(book1);
@@ -215,7 +216,7 @@ public class BookDeletionIntegrationTest {
 
         Expense b2Exp1 = new Expense();
         b2Exp1.setDescription("B2 Item 1");
-        b2Exp1.setAmount(20.0);
+        b2Exp1.setAmount(new BigDecimal("20.00"));
         b2Exp1.setDate(LocalDateTime.now());
         b2Exp1.setUser(user);
         b2Exp1.setBook(book2);
@@ -223,7 +224,7 @@ public class BookDeletionIntegrationTest {
 
         Expense b2Exp2 = new Expense();
         b2Exp2.setDescription("B2 Item 2");
-        b2Exp2.setAmount(35.0);
+        b2Exp2.setAmount(new BigDecimal("35.00"));
         b2Exp2.setDate(LocalDateTime.now());
         b2Exp2.setUser(user);
         b2Exp2.setBook(book2);
@@ -256,7 +257,7 @@ public class BookDeletionIntegrationTest {
 
         Expense exp = new Expense();
         exp.setDescription("Charlie Expense");
-        exp.setAmount(120.0);
+        exp.setAmount(new BigDecimal("120.00"));
         exp.setDate(LocalDateTime.now());
         exp.setUser(user);
         exp.setBook(book);

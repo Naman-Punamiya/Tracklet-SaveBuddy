@@ -1,18 +1,23 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/book_list_skeleton.dart';
+import 'package:expense_tracker/custom_widgets/local_data_attention_card.dart';
 import 'package:expense_tracker/custom_widgets/pending_deletion_banner.dart';
 import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/inside_book_page.dart';
 import 'package:expense_tracker/pages/HomePage/book_dialogs.dart';
+import 'package:expense_tracker/pages/HomePage/guest_migration_sheet.dart';
+import 'package:expense_tracker/pages/HomePage/legacy_recovery_sheet.dart';
 import 'package:expense_tracker/pages/archived_page.dart';
 import 'package:expense_tracker/repositories/repository.dart';
-import 'package:expense_tracker/services/auth_storage_service.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
+import 'package:expense_tracker/services/guest_migration_models.dart';
+import 'package:expense_tracker/services/guest_migration_service.dart';
+import 'package:expense_tracker/services/money_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -28,7 +33,13 @@ const List<Color> _accentIndicatorColors = [
 class BookPage extends StatefulWidget {
   final String email;
   final String password;
-  const BookPage({super.key, required this.email, this.password = ''});
+  final bool isGuest;
+  const BookPage({
+    super.key,
+    required this.email,
+    this.password = '',
+    this.isGuest = false,
+  });
 
   @override
   State<BookPage> createState() => _BookPageState();
@@ -53,20 +64,37 @@ class _BookPageState extends State<BookPage> {
   final Map<String, int> _bookEntryCounts = {};
   final Map<String, String> _bookLastActivities = {};
   bool _isRetryingSync = false;
+  LegacyUnresolvedSummary? _legacySummary;
+  bool _hasLegacySyncConflict = false;
+  bool _isProcessingLegacyAction = false;
+  GuestMigrationSummary? _guestSummary;
+  MigrationCheckpoint? _guestCheckpoint;
+  bool _isProcessingGuestMigration = false;
+  List<ActiveOperationSnapshot> _stalledOperations = const [];
+  bool _didRunStartupMigrationReconcile = false;
 
-  String get basicAuth => AuthStorageService.instance.currentAuthToken.isNotEmpty
-      ? AuthStorageService.instance.currentAuthToken
-      : 'Basic ${base64Encode(utf8.encode('${widget.email}:${widget.password}'))}';
+  bool get _isGuestMode => widget.isGuest || AuthSessionService.instance.isGuest;
+
+  String get basicAuth => _isGuestMode
+      ? ''
+      : AuthSessionService.instance.resolveBasicAuthHeader(
+          email: widget.email,
+          password: widget.password,
+        );
 
   @override
   void initState() {
     super.initState();
     _loadBooks();
-    if (!SyncEngine.initialSyncStarted) {
+    if (!_isGuestMode &&
+        basicAuth.isNotEmpty &&
+        !SyncEngine.initialSyncStarted) {
       SyncEngine.markInitialSyncStarted();
       _triggerSync();
     }
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
+    SyncEngine.syncConflictsNotifier.addListener(_onSyncConflictsChanged);
+    SyncEngine.migrationLockNotifier.addListener(_onMigrationLockChanged);
     _dbEventSubscription = AppDataEvents.stream.listen((event) {
       if (!mounted) return;
       _loadBooks();
@@ -74,7 +102,9 @@ class _BookPageState extends State<BookPage> {
     _connectivitySubscription = ConnectivityService.connectivityStream.listen((
       status,
     ) {
-      if (status != ConnectivityStatus.offline) {
+      if (status != ConnectivityStatus.offline &&
+          !_isGuestMode &&
+          basicAuth.isNotEmpty) {
         _triggerSync();
       }
     });
@@ -89,7 +119,82 @@ class _BookPageState extends State<BookPage> {
     }
   }
 
+  void _onSyncConflictsChanged() {
+    if (!mounted) return;
+    _refreshLocalDataAttention();
+  }
+
+  void _onMigrationLockChanged() {
+    if (!mounted) return;
+    setState(() {
+      _stalledOperations = SyncEngine.isDrainingStalledOperations
+          ? SyncEngine.getStalledOperationsSnapshot()
+          : const [];
+    });
+  }
+
+  Future<void> _refreshLocalDataAttention() async {
+    final session = AuthSessionService.instance;
+    if (_isGuestMode || !session.isAuthenticated) {
+      if (mounted &&
+          (_legacySummary != null ||
+              _hasLegacySyncConflict ||
+              _guestSummary != null ||
+              _guestCheckpoint != null)) {
+        setState(() {
+          _legacySummary = null;
+          _hasLegacySyncConflict = false;
+          _guestSummary = null;
+          _guestCheckpoint = null;
+        });
+      }
+      return;
+    }
+
+    try {
+      MigrationCheckpoint? checkpoint;
+      if (!_didRunStartupMigrationReconcile && session.userId > 0) {
+        _didRunStartupMigrationReconcile = true;
+        checkpoint = await DatabaseHelper.instance
+            .reconcilePersistedMigrationStateOnStartup(
+          activeUserId: session.userId,
+          activeEmail: session.email,
+        );
+      } else {
+        checkpoint = await DatabaseHelper.instance.getMigrationCheckpoint();
+      }
+
+      final guestSummary = session.guestMigrationPostponed
+          ? null
+          : await DatabaseHelper.instance.getGuestMigrationSummary();
+
+      final legacySummary = session.legacyRecoveryPostponed
+          ? null
+          : await DatabaseHelper.instance.getLegacyUnresolvedSummary();
+      final hasConflict = SyncEngine.lastSyncConflicts.any(
+        (c) => c.existingOwnerScope == AuthSessionService.legacyUnresolvedScope,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _guestSummary = guestSummary;
+        _guestCheckpoint = checkpoint;
+        _legacySummary = (legacySummary != null &&
+                (legacySummary.hasData || hasConflict))
+            ? legacySummary
+            : null;
+        _hasLegacySyncConflict = hasConflict;
+        _stalledOperations = SyncEngine.isDrainingStalledOperations
+            ? SyncEngine.getStalledOperationsSnapshot()
+            : const [];
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _refreshLegacyState() => _refreshLocalDataAttention();
+
   Future<void> _triggerSync() async {
+    if (_isGuestMode || basicAuth.isEmpty) return;
     await SyncEngine.syncAll(basicAuth);
     if (mounted) {
       _loadBooks();
@@ -100,6 +205,8 @@ class _BookPageState extends State<BookPage> {
   void dispose() {
     _dbEventSubscription?.cancel();
     SyncEngine.syncingNotifier.removeListener(_onSyncStatusChanged);
+    SyncEngine.syncConflictsNotifier.removeListener(_onSyncConflictsChanged);
+    SyncEngine.migrationLockNotifier.removeListener(_onMigrationLockChanged);
     _connectivitySubscription?.cancel();
     bookNameController.dispose();
     bookSubtitleController.dispose();
@@ -148,7 +255,7 @@ class _BookPageState extends State<BookPage> {
 
   Future<void> _loadBooks() async {
     try {
-      allBooks = await fetchBooks();
+      allBooks = List<dynamic>.from(await fetchBooks());
       filteredBooks = List.from(allBooks);
       _pendingDeletionsCount = await bookRepo.getPendingDeletionsCount();
       
@@ -157,34 +264,33 @@ class _BookPageState extends State<BookPage> {
         _archivedBooksCount = archived.length;
       } catch (_) {}
 
+      _bookEntryCounts.clear();
+      _bookLastActivities.clear();
       try {
-        final db = await DatabaseHelper.instance.database;
-        for (var book in allBooks) {
-          final id = book['id'];
-          if (id != null) {
-            final countRes = await db.rawQuery('SELECT COUNT(*) as count FROM expenses WHERE book_id = ?', [id]);
-            final count = (countRes.first['count'] as num?)?.toInt() ?? 0;
-            _bookEntryCounts[id.toString()] = count;
-
-            final latestRes = await db.rawQuery('SELECT date FROM expenses WHERE book_id = ? ORDER BY date DESC LIMIT 1', [id]);
-            if (latestRes.isNotEmpty && latestRes.first['date'] != null) {
-              _bookLastActivities[id.toString()] = _formatTimeAgo(latestRes.first['date'].toString());
-            } else {
-              _bookLastActivities[id.toString()] = "today";
-            }
-          }
+        final stats = await DatabaseHelper.instance.getExpenseStatsForBooks();
+        for (final book in allBooks) {
+          final int? id = (book['id'] as num?)?.toInt();
+          if (id == null) continue;
+          final entry = stats[id];
+          _bookEntryCounts[id.toString()] = entry?.count ?? 0;
+          _bookLastActivities[id.toString()] =
+              entry?.latestDate != null ? _formatTimeAgo(entry!.latestDate) : "today";
         }
       } catch (_) {}
 
-      double total = 0.0;
-      for (var book in allBooks) {
-        total += ((book['balance'] as num?)?.toDouble() ?? 0.0);
+      int totalMinor = 0;
+      for (final book in allBooks) {
+        totalMinor += MoneyUtils.toMinorUnits(book['balance']);
       }
+      final double total = MoneyUtils.fromMinorUnits(totalMinor);
       if (mounted) {
         setState(() {
           _totalBalance = total;
+          _isInitialLocalReadPending = false;
+          isLoading = false;
         });
       }
+      await _refreshLegacyState();
     } finally {
       if (mounted) {
         setState(() {
@@ -261,7 +367,14 @@ class _BookPageState extends State<BookPage> {
       },
       onDelete: () async {
         final messenger = ScaffoldMessenger.of(context);
-        await deleteBook(item['id'].toString());
+        final targetId = item['id'].toString();
+        if (mounted) {
+          setState(() {
+            allBooks = allBooks.where((b) => b['id'].toString() != targetId).toList();
+            filteredBooks = filteredBooks.where((b) => b['id'].toString() != targetId).toList();
+          });
+        }
+        await deleteBook(targetId);
         if (!mounted) return;
         await _reloadBooks();
         messenger.showSnackBar(
@@ -277,7 +390,12 @@ class _BookPageState extends State<BookPage> {
   }
 
   Future<void> _retryPendingDeletes() async {
-    if (_isRetryingSync || SyncEngine.isSyncing) return;
+    if (_isGuestMode ||
+        basicAuth.isEmpty ||
+        _isRetryingSync ||
+        SyncEngine.isSyncing) {
+      return;
+    }
     setState(() {
       _isRetryingSync = true;
     });
@@ -290,6 +408,271 @@ class _BookPageState extends State<BookPage> {
         await _loadBooks();
         setState(() {
           _isRetryingSync = false;
+        });
+      }
+    }
+  }
+
+  void _postponeGuestMigration() {
+    AuthSessionService.instance.postponeGuestMigrationForSession();
+    setState(() {
+      _guestSummary = null;
+    });
+  }
+
+  Future<void> _openGuestMigrationOrConflictFlow() async {
+    final session = AuthSessionService.instance;
+    if (_isGuestMode || !session.isAuthenticated || _isProcessingGuestMigration) {
+      return;
+    }
+    final accountEmail = session.email.isNotEmpty ? session.email : widget.email;
+    final cp = _guestCheckpoint;
+    final hasConflictsOrAnomalies = cp != null &&
+        cp.isBoundToUser(session.userId) &&
+        (cp.state == MigrationStateValue.partialConflicts ||
+            (cp.manifest?.entries.values.any(
+                  (e) =>
+                      e.submissionState == SubmissionState.conflicted ||
+                      e.submissionState == SubmissionState.missingOrAnomaly,
+                ) ??
+                false));
+
+    if (hasConflictsOrAnomalies && cp.manifest != null) {
+      await GuestMigrationFlow.showConflictResolutionSheet(
+        context: context,
+        userId: session.userId,
+        accountEmail: accountEmail,
+        manifest: cp.manifest!,
+        onRetryMigration: _performGuestMigration,
+        onKeepBoth: (target) async {
+          await DatabaseHelper.instance.resolveConflictKeepBoth(
+            userId: session.userId,
+            target: target,
+          );
+          await _refreshLocalDataAttention();
+          if (mounted) await _openGuestMigrationOrConflictFlow();
+        },
+        onMoveCategoryToOther: (target) async {
+          await DatabaseHelper.instance.resolveCustomCategoryConflictMoveToOther(
+            userId: session.userId,
+            target: target,
+          );
+          await _refreshLocalDataAttention();
+          if (mounted) await _openGuestMigrationOrConflictFlow();
+        },
+        onDiscardEntity: (target) async {
+          await DatabaseHelper.instance.resolveConflictDiscardEntity(
+            userId: session.userId,
+            target: target,
+          );
+          await _loadBooks();
+        },
+        onAcknowledgeAnomalies: () async {
+          await DatabaseHelper.instance
+              .acknowledgeMigrationAnomaliesAndRecalculate(userId: session.userId);
+          await _loadBooks();
+        },
+      );
+      return;
+    }
+
+    await GuestMigrationFlow.showMigrationPreviewSheet(
+      context: context,
+      accountEmail: accountEmail,
+      checkpoint: cp,
+      onPostpone: _postponeGuestMigration,
+      onMigrateConfirmed: _performGuestMigration,
+      onDiscardAllConfirmed: _performDiscardAllGuestData,
+    );
+  }
+
+  Future<void> _performGuestMigration() async {
+    final session = AuthSessionService.instance;
+    if (_isGuestMode || !session.isAuthenticated || _isProcessingGuestMigration) {
+      return;
+    }
+    setState(() {
+      _isProcessingGuestMigration = true;
+    });
+    try {
+      final result = await GuestMigrationService.instance.migrateGuestData();
+      if (!mounted) return;
+      await _loadBooks();
+      if (!mounted) return;
+      if (result.status == GuestMigrationOutcomeStatus.busySyncInProgress &&
+          result.stalledOperations.isNotEmpty) {
+        await GuestMigrationFlow.showStalledOperationsDialog(
+          context,
+          result.stalledOperations,
+        );
+      } else {
+        final Color bg = switch (result.status) {
+          GuestMigrationOutcomeStatus.migratedAll ||
+          GuestMigrationOutcomeStatus.emptyNoOp =>
+            AppColors.income,
+          GuestMigrationOutcomeStatus.partialWithConflictsOrFailures =>
+            AppColors.warning,
+          _ => AppColors.expense,
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.message), backgroundColor: bg),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingGuestMigration = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _performDiscardAllGuestData() async {
+    final session = AuthSessionService.instance;
+    if (_isGuestMode || _isProcessingGuestMigration) return;
+    setState(() {
+      _isProcessingGuestMigration = true;
+    });
+    try {
+      await DatabaseHelper.instance.discardAllGuestDataForMigration(
+        activeUserId: session.isAuthenticated ? session.userId : null,
+        activeEmail: session.email,
+      );
+      await _loadBooks();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Local guest records discarded. Cloud records were not modified."),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingGuestMigration = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _performAbandonCrossAccountGuest() async {
+    final session = AuthSessionService.instance;
+    if (_isGuestMode || !session.isAuthenticated || _isProcessingGuestMigration) {
+      return;
+    }
+    final cp = _guestCheckpoint;
+    final accountEmail = session.email.isNotEmpty ? session.email : widget.email;
+    await GuestMigrationFlow.showCrossAccountAbandonDialog(
+      context: context,
+      previousAccountLabel: cp?.targetEmail ?? 'another account',
+      currentAccountEmail: accountEmail,
+      onAbandonAndMigrateConfirmed: () async {
+        await DatabaseHelper.instance.abandonCrossAccountMigrationAndRegenerateGuestIds(
+          newUserId: session.userId,
+          newEmail: accountEmail,
+        );
+        await _refreshLocalDataAttention();
+        await _performGuestMigration();
+      },
+    );
+  }
+
+  void _postponeLegacyRecovery() {
+    AuthSessionService.instance.postponeLegacyRecoveryForSession();
+    setState(() {
+      _legacySummary = null;
+      _hasLegacySyncConflict = false;
+    });
+  }
+
+  Future<void> _performClaimLegacyRecords() async {
+    final session = AuthSessionService.instance;
+    if (_isGuestMode || !session.isAuthenticated || _isProcessingLegacyAction) {
+      return;
+    }
+
+    setState(() {
+      _isProcessingLegacyAction = true;
+    });
+
+    try {
+      await DatabaseHelper.instance.claimLegacyUnresolvedRecords(
+        userId: session.userId,
+        email: session.email,
+        requireEmailMatch: false,
+      );
+      SyncEngine.clearLegacyConflicts();
+      if (mounted) {
+        setState(() {
+          _legacySummary = null;
+          _hasLegacySyncConflict = false;
+        });
+      }
+      await _loadBooks();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Recovered local records into ${session.email}."),
+            backgroundColor: AppColors.income,
+          ),
+        );
+      }
+      // Trigger synchronization strictly AFTER the ownership claim transaction commits
+      if (!_isGuestMode &&
+          basicAuth.isNotEmpty &&
+          await ConnectivityService.isOnline()) {
+        unawaited(SyncEngine.syncAll(basicAuth));
+      }
+    } on LegacyClaimConflictException catch (e) {
+      if (mounted) {
+        await LegacyRecoveryFlow.showClaimConflictDialog(context, e);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Could not claim unresolved records: $e"),
+            backgroundColor: AppColors.expense,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingLegacyAction = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _performDiscardLegacyRecords() async {
+    if (_isGuestMode || _isProcessingLegacyAction) return;
+
+    setState(() {
+      _isProcessingLegacyAction = true;
+    });
+
+    try {
+      await DatabaseHelper.instance.discardLegacyUnresolvedRecords();
+      SyncEngine.clearLegacyConflicts();
+      if (mounted) {
+        setState(() {
+          _legacySummary = null;
+          _hasLegacySyncConflict = false;
+        });
+      }
+      await _loadBooks();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Unresolved local records discarded."),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingLegacyAction = false;
         });
       }
     }
@@ -309,7 +692,9 @@ class _BookPageState extends State<BookPage> {
         elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         tooltip: 'Add Book',
-        onPressed: _showAddBookDialog,
+        onPressed: SyncEngine.isMigrationHoldActive || SyncEngine.isDrainingStalledOperations
+            ? null
+            : _showAddBookDialog,
         icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
         label: const Text(
           "New book",
@@ -324,35 +709,102 @@ class _BookPageState extends State<BookPage> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(isDark),
-              if (searchController.text.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _buildSearchBar(isDark),
-                const SizedBox(height: 12),
-              ] else ...[
-                Opacity(
-                  opacity: 0.0,
-                  child: SizedBox(
-                    height: 0,
-                    width: 0,
-                    child: _buildSearchBar(isDark),
-                  ),
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeader(isDark),
+                    if (searchController.text.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _buildSearchBar(isDark),
+                      const SizedBox(height: 12),
+                    ] else ...[
+                      Opacity(
+                        opacity: 0.0,
+                        child: SizedBox(
+                          height: 0,
+                          width: 0,
+                          child: _buildSearchBar(isDark),
+                        ),
+                      ),
+                    ],
+                    if (_pendingDeletionsCount > 0) ...[
+                      PendingDeletionBanner(
+                        count: _pendingDeletionsCount,
+                        isRetrying: _isRetryingSync,
+                        onRetry: _retryPendingDeletes,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (!_isGuestMode && AuthSessionService.instance.isAuthenticated) ...[
+                      Builder(builder: (context) {
+                        final session = AuthSessionService.instance;
+                        final accountEmail =
+                            session.email.isNotEmpty ? session.email : widget.email;
+                        final bool showGuest = !session.guestMigrationPostponed &&
+                            _guestSummary != null &&
+                            (_guestSummary!.hasMigratableData ||
+                                (_guestCheckpoint != null &&
+                                    _guestCheckpoint!.isPending));
+                        final bool showLegacy = !session.legacyRecoveryPostponed &&
+                            _legacySummary != null &&
+                            (_legacySummary!.hasData || _hasLegacySyncConflict);
+                        if (!showGuest && !showLegacy) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: LocalDataAttentionCard(
+                            currentAccountEmail: accountEmail,
+                            currentUserId: session.userId,
+                            showGuestSection: showGuest,
+                            guestSummary: _guestSummary,
+                            guestCheckpoint: _guestCheckpoint,
+                            isGuestBusy: _isProcessingGuestMigration,
+                            stalledOperations: _stalledOperations,
+                            onReviewAndMigrateGuest:
+                                _openGuestMigrationOrConflictFlow,
+                            onPostponeGuest: _postponeGuestMigration,
+                            onResolveCrossAccountGuest:
+                                _performAbandonCrossAccountGuest,
+                            showLegacySection: showLegacy,
+                            legacySummary: _legacySummary,
+                            hasLegacySyncConflict: _hasLegacySyncConflict,
+                            isLegacyBusy: _isProcessingLegacyAction,
+                            onReviewLegacy: () => LegacyRecoveryFlow.showReviewSheet(
+                              context: context,
+                              summary: _legacySummary!,
+                              accountEmail: accountEmail,
+                              hasSyncConflict: _hasLegacySyncConflict,
+                              onPostpone: _postponeLegacyRecovery,
+                              onClaimConfirmed: _performClaimLegacyRecords,
+                              onDiscardConfirmed: _performDiscardLegacyRecords,
+                            ),
+                            onClaimLegacy: () =>
+                                LegacyRecoveryFlow.showClaimConfirmationDialog(
+                              context: context,
+                              summary: _legacySummary!,
+                              accountEmail: accountEmail,
+                              onConfirm: _performClaimLegacyRecords,
+                            ),
+                            onDiscardLegacy: () =>
+                                LegacyRecoveryFlow.showDiscardConfirmationDialog(
+                              context: context,
+                              summary: _legacySummary!,
+                              onConfirm: _performDiscardLegacyRecords,
+                            ),
+                            onPostponeLegacy: _postponeLegacyRecovery,
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
                 ),
-              ],
-              if (_pendingDeletionsCount > 0) ...[
-                PendingDeletionBanner(
-                  count: _pendingDeletionsCount,
-                  isRetrying: _isRetryingSync,
-                  onRetry: _retryPendingDeletes,
-                ),
-                const SizedBox(height: 10),
-              ],
-              Expanded(
-                child: buildBody(isDark),
               ),
+              ..._buildBodySlivers(isDark),
             ],
           ),
         ),
@@ -499,86 +951,102 @@ class _BookPageState extends State<BookPage> {
     );
   }
 
-  Widget buildBody(bool isDark) {
+  List<Widget> _buildBodySlivers(bool isDark) {
     if (_isInitialLocalReadPending) {
-      return const AppLoading();
+      return [const SliverFillRemaining(hasScrollBody: false, child: AppLoading())];
     }
 
     if (allBooks.isEmpty) {
       if (SyncEngine.isSyncing) {
-        return const BookListSkeleton();
+        return [const SliverToBoxAdapter(child: BookListSkeleton())];
       }
       if (isLoading) {
-        return const AppLoading();
+        return [const SliverFillRemaining(hasScrollBody: false, child: AppLoading())];
       }
-      return AppEmptyState(
-        icon: Icons.menu_book_rounded,
-        title: "No Books Yet",
-        description: "Create your first expense book and start managing your finances effortlessly.",
-        buttonLabel: "Create Book",
-        onButtonPressed: _showAddBookDialog,
-      );
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: AppEmptyState(
+            icon: Icons.menu_book_rounded,
+            title: "No Books Yet",
+            description:
+                "Create your first expense book and start managing your finances effortlessly.",
+            buttonLabel: "Create Book",
+            onButtonPressed: _showAddBookDialog,
+          ),
+        ),
+      ];
     }
 
     if (filteredBooks.isEmpty && searchController.text.trim().isNotEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.search_off_rounded,
-              size: 56,
-              color: Color(0xFF9CA3AF),
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.search_off_rounded,
+                  size: 56,
+                  color: Color(0xFF9CA3AF),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  "No matching books found",
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              "No matching books found",
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.textMuted : const Color(0xFF6B7280),
-              ),
-            ),
-          ],
+          ),
         ),
-      );
+      ];
     }
 
     final bool isSearching = searchController.text.trim().isNotEmpty;
     final int extraCount = isSearching ? 0 : 1;
     final int itemCount = filteredBooks.length + extraCount;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 24, bottom: 10),
-          child: Text(
-            "ACTIVE · ${filteredBooks.length}",
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 2.0,
-              color: isDark ? AppColors.textMuted : const Color(0xFF717670),
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 24, bottom: 10),
+              child: Text(
+                "ACTIVE · ${filteredBooks.length}",
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 2.0,
+                  color: isDark ? AppColors.textMuted : const Color(0xFF717670),
+                ),
+              ),
             ),
-          ),
+            Container(
+              height: 0.8,
+              color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
+            ),
+          ],
         ),
-        Container(
-          height: 0.8,
-          color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
-        ),
-        Expanded(
-          child: ListView.separated(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 90),
-            itemCount: itemCount,
-            separatorBuilder: (context, index) {
-              return Container(
-                height: 0.8,
-                color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
-              );
-            },
-            itemBuilder: (context, index) {
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.only(bottom: 90),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, idx) {
+              if (idx.isOdd) {
+                return Container(
+                  height: 0.8,
+                  color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
+                );
+              }
+              final int index = idx ~/ 2;
               if (!isSearching && index == filteredBooks.length) {
                 return _buildArchivedBooksRow(isDark);
               }
@@ -628,10 +1096,11 @@ class _BookPageState extends State<BookPage> {
                 },
               );
             },
+            childCount: itemCount == 0 ? 0 : (itemCount * 2) - 1,
           ),
         ),
-      ],
-    );
+      ),
+    ];
   }
 
   Widget _buildArchivedBooksRow(bool isDark) {

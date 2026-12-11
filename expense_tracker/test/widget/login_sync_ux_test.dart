@@ -379,7 +379,7 @@ void main() {
           'created_at': nowStr,
           'updated_at': nowStr,
           'synced': 1,
-        });
+        }, ownerScope: 'user:1');
       });
 
       setupTestSharedPreferences(initialValues: {
@@ -492,7 +492,7 @@ void main() {
           'created_at': nowStr,
           'updated_at': nowStr,
           'synced': 1,
-        });
+        }, ownerScope: 'user:1');
       });
 
       // SharedPreferences has whitespace and mixed-case

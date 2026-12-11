@@ -18,5 +18,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Expense> findByUserAndBook(User user, Book book);
     List<Expense> findByUserAndCategory(User user, Category category);
     Optional<Expense> findByIdAndUser(Long id, User user);
+    Optional<Expense> findByUserAndClientId(User user, String clientId);
     void deleteByUser(User user);
 }

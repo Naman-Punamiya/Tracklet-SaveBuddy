@@ -11,11 +11,11 @@ import 'package:expense_tracker/core/theme/app_spacing.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/custom_textfield.dart';
-import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/pages/Auth/forgot_password_page.dart';
 import 'package:expense_tracker/pages/Auth/register_page.dart';
 import 'package:expense_tracker/pages/home_page.dart';
 import 'package:expense_tracker/repositories/repository.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -85,6 +85,20 @@ class _LoginPageState extends State<LoginPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
+                            if (Navigator.of(context).canPop())
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: IconButton(
+                                  icon: Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: isDark
+                                        ? AppColors.textPrimaryDark
+                                        : AppColors.textPrimary,
+                                  ),
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  tooltip: 'Back',
+                                ),
+                              ),
                             Container(
                               padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
@@ -308,24 +322,18 @@ class _LoginPageState extends State<LoginPage> {
           final String normalizedPreviousEmail = (previousEmail ?? "").trim().toLowerCase();
           final String normalizedIncomingEmail = email.trim().toLowerCase();
 
-          // If a different user was previously logged in on this device, purge local tables for user isolation
+          // Account-switch: owner_scope isolation preserves each user's local records
+          // and pending_sync queue separately, as well as guest & legacy_unresolved data.
           if (normalizedPreviousEmail.isNotEmpty && normalizedPreviousEmail != normalizedIncomingEmail) {
-            await DatabaseHelper.instance.clearAllData();
             SyncEngine.resetInitialSync();
           }
 
-          // Update last_logged_in_email to the successfully authenticated account
-          await prefs.setString("last_logged_in_email", normalizedIncomingEmail);
-
-          await prefs.setBool("isLoggedIn", true);
-          await prefs.setString("email", email);
-          // Securely save credentials into Keystore backed storage
-          await AuthStorageService.instance.saveCredentials(email: email, password: password);
-          // Purge any legacy plaintext password from SharedPreferences
-          await prefs.remove("password");
-          if (fetchedUserId > 0) {
-            await prefs.setInt("userId", fetchedUserId);
-          }
+          await AuthSessionService.instance.setAuthenticatedSession(
+            userId: fetchedUserId,
+            email: email,
+            password: password,
+            prefs: prefs,
+          );
 
           // Start cloud synchronization in the background after successful login
           final basicAuth = AuthStorageService.instance.currentAuthToken.isNotEmpty
@@ -344,7 +352,7 @@ class _LoginPageState extends State<LoginPage> {
               backgroundColor: AppColors.income,
             ),
           );
-          Navigator.of(context).pushReplacement(
+          Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
               builder: (context) => HomePage(
                 userId: fetchedUserId,
@@ -352,6 +360,7 @@ class _LoginPageState extends State<LoginPage> {
                 password: password,
               ),
             ),
+            (route) => false,
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(

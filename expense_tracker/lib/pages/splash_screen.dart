@@ -2,22 +2,25 @@ import 'dart:async';
 
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
-import 'package:expense_tracker/pages/Auth/login_page.dart';
+import 'package:expense_tracker/pages/Auth/welcome_page.dart';
 import 'package:expense_tracker/pages/home_page.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:flutter/material.dart';
 
 class SplashScreen extends StatefulWidget {
   final bool isLoggedIn;
+  final bool isGuest;
   final String email;
   final String password;
-  final int userId;
+  final int? userId;
 
   const SplashScreen({
     super.key,
     required this.isLoggedIn,
+    this.isGuest = false,
     required this.email,
     this.password = '',
-    required this.userId,
+    this.userId,
   });
 
   @override
@@ -51,16 +54,26 @@ class _SplashScreenState extends State<SplashScreen>
 
     _timer = Timer(const Duration(seconds: 2), () {
       if (!mounted) return;
+      final session = AuthSessionService.instance;
+      final bool enterAuthenticated = session.isAuthenticated ||
+          (widget.isLoggedIn &&
+              (widget.userId ?? 0) > 0 &&
+              widget.email.trim().isNotEmpty);
+      final bool enterGuest =
+          !enterAuthenticated && (widget.isGuest || session.isGuest);
+
+      final Widget destination = enterAuthenticated
+          ? HomePage(
+              userId: session.isAuthenticated ? session.userId : widget.userId,
+              email: session.isAuthenticated ? session.email : widget.email,
+              password: widget.password,
+            )
+          : (enterGuest ? const HomePage.guest() : const WelcomePage());
+
       Navigator.pushReplacement(
         context,
         PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => widget.isLoggedIn
-              ? HomePage(
-                  userId: widget.userId,
-                  email: widget.email,
-                  password: widget.password,
-                )
-              : const LoginPage(),
+          pageBuilder: (context, animation, secondaryAnimation) => destination,
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(opacity: animation, child: child);
           },

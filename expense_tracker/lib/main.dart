@@ -1,5 +1,6 @@
 import 'package:expense_tracker/core/theme/app_theme.dart';
 import 'package:expense_tracker/pages/splash_screen.dart';
+import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:expense_tracker/services/deep_link_service.dart';
@@ -20,26 +21,13 @@ void main() async {
   // Initialize secure credential storage and safely migrate legacy plaintext password if present
   await AuthStorageService.instance.init(prefs: prefs);
 
-  bool isLoggedIn = prefs.getBool("isLoggedIn") ?? false;
-  String email = prefs.getString("email") ?? "";
-  int? storedUserId = prefs.getInt("userId");
+  // Initialize unified session state (authenticated vs uninitialized/guest)
+  await AuthSessionService.instance.init(prefs: prefs);
 
-  // Validate session integrity: if userId is invalid/missing, require login
-  if (isLoggedIn && (storedUserId == null || storedUserId <= 0 || email.isEmpty)) {
-    isLoggedIn = false;
-    storedUserId = null;
-  }
-
-  // Verify that an active auth token exists in secure storage for persistent session
-  if (isLoggedIn && AuthStorageService.instance.currentAuthToken.isEmpty) {
-    final token = await AuthStorageService.instance.getAuthToken();
-    if (token.isEmpty) {
-      isLoggedIn = false;
-      storedUserId = null;
-    }
-  }
-
-  int userId = storedUserId ?? 0;
+  final bool isLoggedIn = AuthSessionService.instance.isAuthenticated;
+  final bool isGuest = AuthSessionService.instance.isGuest;
+  final String email = isLoggedIn ? AuthSessionService.instance.email : '';
+  final int? userId = isLoggedIn ? AuthSessionService.instance.userId : null;
 
   String savedTheme = prefs.getString("user_theme") ?? "System Default";
   if (savedTheme == "Light") {
@@ -55,6 +43,7 @@ void main() async {
 
   runApp(MyApp(
     isLoggedIn: isLoggedIn,
+    isGuest: isGuest,
     email: email,
     userId: userId,
   ));
@@ -62,15 +51,17 @@ void main() async {
 
 class MyApp extends StatefulWidget {
   final bool isLoggedIn;
+  final bool isGuest;
   final String email;
   final String password;
-  final int userId;
+  final int? userId;
   const MyApp({
     super.key,
     required this.isLoggedIn,
+    this.isGuest = false,
     required this.email,
     this.password = '',
-    required this.userId,
+    this.userId,
   });
 
   @override
@@ -118,6 +109,7 @@ class _MyAppState extends State<MyApp> {
           },
           home: SplashScreen(
             isLoggedIn: widget.isLoggedIn,
+            isGuest: widget.isGuest,
             email: widget.email,
             password: widget.password,
             userId: widget.userId,
