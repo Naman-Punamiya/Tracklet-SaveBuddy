@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_description">Quickly add an expense to your default Tracklet book</string>
+    <string name="widget_medium_description">Quickly add an expense with book, currency, and latest entry</string>
+    <string name="widget_add_expense">+ Add Expense</string>
+    <string name="widget_no_book">No book selected</string>
+</resources>

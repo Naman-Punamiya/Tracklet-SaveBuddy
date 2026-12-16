@@ -17,6 +17,7 @@ import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:expense_tracker/services/guest_migration_models.dart';
 import 'package:expense_tracker/services/guest_migration_service.dart';
+import 'package:expense_tracker/services/home_widget_service.dart';
 import 'package:expense_tracker/services/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -44,6 +45,7 @@ class _SettingPageState extends State<SettingPage> {
   late final UserRepository userRepo;
   bool _isDeletingAccount = false;
   String _appVersion = '';
+  String _widgetDefaultBookName = '';
   String? _customPassword;
   GuestMigrationSummary? _pendingGuestSummary;
   MigrationCheckpoint? _pendingGuestCheckpoint;
@@ -79,6 +81,73 @@ class _SettingPageState extends State<SettingPage> {
     _loadPreferences();
     _loadAppVersion();
     _loadGuestMigrationAvailability();
+    _loadWidgetDefaultBook();
+  }
+
+  Future<void> _loadWidgetDefaultBook() async {
+    try {
+      final res = await HomeWidgetService.instance.resolveBookForQuickExpense();
+      if (!mounted) return;
+      setState(() {
+        _widgetDefaultBookName =
+            res.selectedBook?['name']?.toString() ?? '';
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _showWidgetBookPicker() async {
+    final res = await HomeWidgetService.instance.resolveBookForQuickExpense();
+    if (!mounted) return;
+
+    if (res.availableBooks.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Create a book first to configure your home widget.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('Widget Default Book'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: res.availableBooks.length,
+              itemBuilder: (_, index) {
+                final book = res.availableBooks[index];
+                final isSelected = res.selectedBook != null &&
+                    res.selectedBook!['id']?.toString() ==
+                        book['id']?.toString();
+                return ListTile(
+                  title: Text(book['name']?.toString() ?? 'Book'),
+                  trailing: isSelected
+                      ? const Icon(Icons.check_rounded,
+                          color: AppColors.primary)
+                      : null,
+                  onTap: () => Navigator.of(ctx).pop(book),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null) return;
+    final bookId = int.tryParse(selected['id']?.toString() ?? '');
+    if (bookId == null || bookId <= 0) return;
+
+    await HomeWidgetService.instance.setConfiguredBookId(bookId);
+    if (!mounted) return;
+    setState(() {
+      _widgetDefaultBookName = selected['name']?.toString() ?? '';
+    });
   }
 
   Future<void> _loadGuestMigrationAvailability() async {
@@ -365,6 +434,7 @@ class _SettingPageState extends State<SettingPage> {
 
     // 4. Wipe all remaining user preferences from SharedPreferences
     await prefs.clear();
+    await HomeWidgetService.instance.refreshWidgetState(prefs: prefs);
 
     if (!mounted) return;
 
@@ -625,6 +695,18 @@ class _SettingPageState extends State<SettingPage> {
                         ),
                       );
                     },
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 6b. Home Screen Widget Default Book
+                  _buildNotebookTile(
+                    isDark: isDark,
+                    icon: Icons.widgets_outlined,
+                    title: "Home Screen Widget",
+                    subtitle: _widgetDefaultBookName.isNotEmpty
+                        ? "Default book: $_widgetDefaultBookName"
+                        : "Choose default book",
+                    onTap: _showWidgetBookPicker,
                   ),
                   const SizedBox(height: 10),
 
@@ -901,6 +983,7 @@ class _SettingPageState extends State<SettingPage> {
       preserveLastEmail: true,
       prefs: prefs,
     );
+    await HomeWidgetService.instance.refreshWidgetState(prefs: prefs);
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const WelcomePage()),

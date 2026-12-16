@@ -141,8 +141,15 @@ void main() {
       expect(syncHandlerCalls, 0);
       expect(trackingClient.calls, isEmpty);
 
+      // Dismiss onboarding overlay for guest with 0 books to reach BookPage
+      final skipBtn = find.text('Skip');
+      await tester.ensureVisible(skipBtn);
+      await tester.tap(skipBtn);
+      await _pumpAsync(tester, count: 10);
+
       // Create a guest book while online -> saved locally under guest, zero HTTP calls
-      await tester.tap(find.text('New book'));
+      expect(find.text('New book'), findsNothing);
+      await tester.tap(find.text('Create Book'));
       await tester.pumpAndSettle();
       final fields = find.descendant(
         of: find.byType(AlertDialog),
@@ -153,6 +160,7 @@ void main() {
       await _pumpAsync(tester, count: 10);
 
       expect(find.text('Offline Guest Journal'), findsOneWidget);
+      expect(find.text('New book'), findsOneWidget);
       expect(trackingClient.calls, isEmpty);
       expect(syncHandlerCalls, 0);
 

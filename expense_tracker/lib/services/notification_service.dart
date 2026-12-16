@@ -1,12 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppNotificationService {
   static final AppNotificationService instance = AppNotificationService._();
   AppNotificationService._();
 
-  Timer? _dailyTimer;
+  static const MethodChannel _channel =
+      MethodChannel('expense_tracker/notifications');
+
+  static const int noonHour = 12;
+  static const int noonMinute = 0;
+  static const int nightHour = 22;
+  static const int nightMinute = 30;
 
   bool isDailyReminderEnabled = true;
   bool isBudgetAlertEnabled = true;
@@ -20,26 +27,50 @@ class AppNotificationService {
     isBudgetAlertEnabled = prefs.getBool('budget_alert_enabled') ?? true;
 
     if (isDailyReminderEnabled) {
-      scheduleDailyReminder();
+      unawaited(scheduleDailyReminder(requestPermission: true));
     }
   }
 
-  void scheduleDailyReminder() {
-    _dailyTimer?.cancel();
-    _dailyTimer = Timer.periodic(const Duration(hours: 4), (timer) {
-      if (isDailyReminderEnabled) {
-        showNotificationBanner(
-          title: "Daily Expense Reminder",
-          body: "Don't forget to log your daily expenses in Apna Hisab!",
-          icon: Icons.notifications_active_rounded,
-        );
-      }
-    });
+  /// Computes the next occurrence of the daily noon (12:00 PM) and night
+  /// (10:30 PM) reminder slots relative to [now].
+  static ({DateTime noon, DateTime night}) nextReminderTimes(DateTime now) {
+    DateTime noon = DateTime(now.year, now.month, now.day, noonHour, noonMinute);
+    if (!noon.isAfter(now)) {
+      noon = noon.add(const Duration(days: 1));
+    }
+
+    DateTime night =
+        DateTime(now.year, now.month, now.day, nightHour, nightMinute);
+    if (!night.isAfter(now)) {
+      night = night.add(const Duration(days: 1));
+    }
+
+    return (noon: noon, night: night);
   }
 
-  void stopDailyReminder() {
-    _dailyTimer?.cancel();
-    _dailyTimer = null;
+  Future<bool> scheduleDailyReminder({bool requestPermission = false}) async {
+    try {
+      final granted = await _channel.invokeMethod<bool>(
+        'scheduleDailyReminders',
+        {'requestPermission': requestPermission},
+      );
+      return granted ?? true;
+    } on MissingPluginException {
+      return false;
+    } catch (e) {
+      debugPrint('Failed to schedule daily reminders: $e');
+      return false;
+    }
+  }
+
+  Future<void> stopDailyReminder() async {
+    try {
+      await _channel.invokeMethod<bool>('cancelDailyReminders');
+    } on MissingPluginException {
+      // No-op on platforms/tests without Android channel.
+    } catch (e) {
+      debugPrint('Failed to cancel daily reminders: $e');
+    }
   }
 
   void checkBudgetThreshold(double currentSpent, double totalBudget, {BuildContext? context}) {

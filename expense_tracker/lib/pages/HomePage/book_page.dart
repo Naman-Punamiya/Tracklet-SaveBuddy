@@ -5,6 +5,7 @@ import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/book_list_skeleton.dart';
 import 'package:expense_tracker/custom_widgets/local_data_attention_card.dart';
 import 'package:expense_tracker/custom_widgets/pending_deletion_banner.dart';
+import 'package:expense_tracker/custom_widgets/rate_app_dialog.dart';
 import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/inside_book_page.dart';
 import 'package:expense_tracker/pages/HomePage/book_dialogs.dart';
@@ -34,11 +35,17 @@ class BookPage extends StatefulWidget {
   final String email;
   final String password;
   final bool isGuest;
+  final GlobalKey? newBookFabKey;
+  final VoidCallback? onNewBookPressed;
+  final bool isOnboardingActive;
   const BookPage({
     super.key,
     required this.email,
     this.password = '',
     this.isGuest = false,
+    this.newBookFabKey,
+    this.onNewBookPressed,
+    this.isOnboardingActive = false,
   });
 
   @override
@@ -291,6 +298,13 @@ class _BookPageState extends State<BookPage> {
         });
       }
       await _refreshLegacyState();
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            unawaited(RateAppDialog.showIfEligible(context));
+          }
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -685,7 +699,10 @@ class _BookPageState extends State<BookPage> {
 
     return Scaffold(
       backgroundColor: backgroundColor,
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: allBooks.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              key: widget.newBookFabKey,
         backgroundColor:
             isDark ? AppColors.primaryAccent : const Color(0xFF1E4D38),
         foregroundColor: Colors.white,
@@ -694,7 +711,7 @@ class _BookPageState extends State<BookPage> {
         tooltip: 'Add Book',
         onPressed: SyncEngine.isMigrationHoldActive || SyncEngine.isDrainingStalledOperations
             ? null
-            : _showAddBookDialog,
+            : (widget.onNewBookPressed ?? _showAddBookDialog),
         icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
         label: const Text(
           "New book",
@@ -858,7 +875,7 @@ class _BookPageState extends State<BookPage> {
           height: 1.2,
           color: isDark ? AppColors.borderDark : const Color(0xFF2D3748),
         ),
-        if (allBooks.isNotEmpty) ...[
+        if (allBooks.isNotEmpty || widget.isOnboardingActive) ...[
           const SizedBox(height: 16),
           Text(
             "Total balance",
@@ -884,16 +901,18 @@ class _BookPageState extends State<BookPage> {
               );
             },
           ),
-          const SizedBox(height: 4),
-          Text(
-            "Across $totalBooks active books · $syncStr",
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w400,
-              color: isDark ? AppColors.textMuted : const Color(0xFF717670),
-              letterSpacing: 0.1,
+          if (allBooks.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              "Across $totalBooks active books · $syncStr",
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w400,
+                color: isDark ? AppColors.textMuted : const Color(0xFF717670),
+                letterSpacing: 0.1,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 18),
           Container(
             height: 0.8,
@@ -963,6 +982,21 @@ class _BookPageState extends State<BookPage> {
       if (isLoading) {
         return [const SliverFillRemaining(hasScrollBody: false, child: AppLoading())];
       }
+      if (widget.isOnboardingActive) {
+        return [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: AppEmptyState(
+              icon: Icons.menu_book_rounded,
+              title: "No books yet",
+              description: "Your first page is blank.",
+              buttonLabel: "Create Book",
+              buttonKey: widget.newBookFabKey,
+              onButtonPressed: widget.onNewBookPressed ?? _showAddBookDialog,
+            ),
+          ),
+        ];
+      }
       return [
         SliverFillRemaining(
           hasScrollBody: false,
@@ -972,7 +1006,8 @@ class _BookPageState extends State<BookPage> {
             description:
                 "Create your first expense book and start managing your finances effortlessly.",
             buttonLabel: "Create Book",
-            onButtonPressed: _showAddBookDialog,
+            buttonKey: widget.newBookFabKey,
+            onButtonPressed: widget.onNewBookPressed ?? _showAddBookDialog,
           ),
         ),
       ];

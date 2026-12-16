@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card_bg"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/widget_book_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="cursive"
+        android:text="Personal"
+        android:textColor="@color/widget_script_text"
+        android:textSize="20sp"
+        android:textStyle="bold|italic"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_book_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="Book balance"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="11.5sp"
+        android:maxLines="1" />
+
+    <TextView
+        android:id="@+id/widget_book_balance"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="4dp"
+        android:fontFamily="serif"
+        android:gravity="top|start"
+        android:text="₹0"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_add_button"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:background="@drawable/widget_pill_button_bg"
+        android:gravity="center"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="+ Add entry"
+        android:textColor="@color/widget_btn_text"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        android:maxLines="1" />
+
+</LinearLayout>

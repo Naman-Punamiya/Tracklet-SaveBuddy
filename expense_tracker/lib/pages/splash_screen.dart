@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/pages/Auth/welcome_page.dart';
+import 'package:expense_tracker/pages/HomePage/Expenses/quick_expense_page.dart';
 import 'package:expense_tracker/pages/home_page.dart';
 import 'package:expense_tracker/services/auth_session_service.dart';
+import 'package:expense_tracker/services/home_widget_service.dart';
 import 'package:flutter/material.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -51,36 +53,79 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _animationController.forward();
+    _checkQuickExpenseLaunch();
 
     _timer = Timer(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      final session = AuthSessionService.instance;
-      final bool enterAuthenticated = session.isAuthenticated ||
-          (widget.isLoggedIn &&
-              (widget.userId ?? 0) > 0 &&
-              widget.email.trim().isNotEmpty);
-      final bool enterGuest =
-          !enterAuthenticated && (widget.isGuest || session.isGuest);
-
-      final Widget destination = enterAuthenticated
-          ? HomePage(
-              userId: session.isAuthenticated ? session.userId : widget.userId,
-              email: session.isAuthenticated ? session.email : widget.email,
-              password: widget.password,
-            )
-          : (enterGuest ? const HomePage.guest() : const WelcomePage());
-
-      Navigator.pushReplacement(
-        context,
-        PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) => destination,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return FadeTransition(opacity: animation, child: child);
-          },
-          transitionDuration: const Duration(milliseconds: 300),
-        ),
-      );
+      _navigateNormally();
     });
+  }
+
+  Future<void> _checkQuickExpenseLaunch() async {
+    final launchUri = await HomeWidgetService.instance.getInitialLaunchUri();
+    if (!mounted || launchUri == null) return;
+
+    _timer?.cancel();
+    final session = AuthSessionService.instance;
+    final bool enterAuthenticated = session.isAuthenticated ||
+        (widget.isLoggedIn &&
+            (widget.userId ?? 0) > 0 &&
+            widget.email.trim().isNotEmpty);
+    if (!enterAuthenticated && !widget.isGuest && session.isUninitialized) {
+      await session.startGuestSession();
+    }
+    if (!mounted) return;
+
+    final Widget baseDestination = enterAuthenticated
+        ? HomePage(
+            userId: session.isAuthenticated ? session.userId : widget.userId,
+            email: session.isAuthenticated ? session.email : widget.email,
+            password: widget.password,
+          )
+        : const HomePage.guest();
+
+    final widgetId = HomeWidgetService.extractWidgetId(launchUri);
+    final nav = Navigator.of(context);
+    nav.pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (_, _, _) => baseDestination,
+        transitionDuration: Duration.zero,
+      ),
+    );
+    nav.push(
+      MaterialPageRoute<bool>(
+        builder: (_) => QuickExpensePage(widgetId: widgetId),
+      ),
+    );
+  }
+
+  void _navigateNormally() {
+    if (!mounted) return;
+    final session = AuthSessionService.instance;
+    final bool enterAuthenticated = session.isAuthenticated ||
+        (widget.isLoggedIn &&
+            (widget.userId ?? 0) > 0 &&
+            widget.email.trim().isNotEmpty);
+    final bool enterGuest =
+        !enterAuthenticated && (widget.isGuest || session.isGuest);
+
+    final Widget destination = enterAuthenticated
+        ? HomePage(
+            userId: session.isAuthenticated ? session.userId : widget.userId,
+            email: session.isAuthenticated ? session.email : widget.email,
+            password: widget.password,
+          )
+        : (enterGuest ? const HomePage.guest() : const WelcomePage());
+
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => destination,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+        transitionDuration: const Duration(milliseconds: 300),
+      ),
+    );
   }
 
   @override

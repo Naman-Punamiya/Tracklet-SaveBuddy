@@ -205,11 +205,25 @@ class DatabaseHelper {
   }
 
   static Database? _database;
-  static set mockDatabase(Database? db) => _database = db;
-  static void resetDatabase() => _database = null;
+  static Future<Database>? _initFuture;
+  static set mockDatabase(Database? db) {
+    _database = db;
+    _initFuture = null;
+  }
+  static void resetDatabase() {
+    _database = null;
+    _initFuture = null;
+  }
 
   /// Closes the open SQLite database connection if active and resets the cached handle.
   static Future<void> closeDatabase() async {
+    final pending = _initFuture;
+    if (pending != null) {
+      try {
+        await pending;
+      } catch (_) {}
+      _initFuture = null;
+    }
     final db = _database;
     _database = null;
     if (db != null && db.isOpen) {
@@ -241,8 +255,21 @@ class DatabaseHelper {
 
   Future<Database> get database async {
     if (_database != null && _database!.isOpen) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+    final inFlight = _initFuture;
+    if (inFlight != null) {
+      return await inFlight;
+    }
+    final future = _initDatabase();
+    _initFuture = future;
+    try {
+      final db = await future;
+      _database = db;
+      return db;
+    } finally {
+      if (identical(_initFuture, future)) {
+        _initFuture = null;
+      }
+    }
   }
 
   Future<Database> _initDatabase() async {
@@ -1777,6 +1804,20 @@ class DatabaseHelper {
       stats[bookId] = (count: count, latestDate: latestDate);
     }
     return stats;
+  }
+
+  /// Returns the total number of expense entries across all books (active and
+  /// archived) within the active or specified [ownerScope].
+  Future<int> getTotalExpenseCount({String? ownerScope}) async {
+    final db = await database;
+    final filter = _scopeFilter(ownerScope: ownerScope);
+    final rows = await db.rawQuery('''
+      SELECT COUNT(*) AS total_count
+      FROM expenses
+      WHERE book_id IS NOT NULL AND ${filter.clause}
+    ''', filter.args);
+    if (rows.isEmpty) return 0;
+    return (rows.first['total_count'] as num?)?.toInt() ?? 0;
   }
 
   static const String _balanceMinorExpr = '''

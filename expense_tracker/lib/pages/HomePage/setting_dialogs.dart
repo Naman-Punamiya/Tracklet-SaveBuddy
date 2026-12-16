@@ -322,7 +322,7 @@ class SettingDialogs {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 title: const Text("Daily Expense Reminder", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text("Receive evening reminder to log expenses", style: TextStyle(fontSize: 11)),
+                subtitle: const Text("Daily reminders at 12:00 PM and 10:30 PM", style: TextStyle(fontSize: 11)),
                 value: currentDaily,
                 activeTrackColor: context.appPrimary,
                 onChanged: (val) async {
@@ -331,17 +331,21 @@ class SettingDialogs {
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.setBool('daily_reminder_enabled', val);
                   AppNotificationService.instance.isDailyReminderEnabled = val;
-                  if (!dialogContext.mounted) return;
                   if (val) {
-                    AppNotificationService.instance.scheduleDailyReminder();
+                    final granted = await AppNotificationService.instance
+                        .scheduleDailyReminder(requestPermission: true);
+                    if (!dialogContext.mounted) return;
                     AppNotificationService.instance.showNotificationBanner(
                       title: "Daily Expense Reminder",
-                      body: "Daily reminder active! You will receive regular prompts to log expenses.",
+                      body: granted
+                          ? "Daily reminders active for 12:00 PM and 10:30 PM."
+                          : "Reminders scheduled. Allow notifications in system settings to receive alerts.",
                       icon: Icons.notifications_active_rounded,
                       context: dialogContext,
                     );
                   } else {
-                    AppNotificationService.instance.stopDailyReminder();
+                    await AppNotificationService.instance.stopDailyReminder();
+                    if (!dialogContext.mounted) return;
                     AppNotificationService.instance.showNotificationBanner(
                       title: "Daily Expense Reminder",
                       body: "Daily expense reminders disabled.",

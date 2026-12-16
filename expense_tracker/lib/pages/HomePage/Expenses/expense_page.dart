@@ -8,11 +8,13 @@ import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/download_pdf_button.dart';
+import 'package:expense_tracker/custom_widgets/rate_app_dialog.dart';
 import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:expense_tracker/services/money_utils.dart';
+import 'package:expense_tracker/services/onboarding_service.dart';
 
 import 'package:expense_tracker/pages/HomePage/Expenses/add_edit_expense_sheet.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/expense_filter_sheet.dart';
@@ -21,15 +23,37 @@ import 'package:expense_tracker/pages/HomePage/Expenses/expense_details_dialog.d
 class ExpensePage extends StatefulWidget {
   final String bookId;
   final String bookName;
+  final String bookSubtitle;
   final String email;
   final String password;
+  final GlobalKey? addExpenseFabKey;
+  final bool isOnboardingActive;
+  final bool showAmountCoachmarkOnAdd;
+  final String? onboardingOwnerScope;
+  final OnboardingService? onboardingService;
+  final ExpenseRepository? expenseRepository;
+  final CategoryRepository? categoryRepository;
+  final Listenable? onboardingOpenAddTrigger;
+  final VoidCallback? onAddExpenseSheetOpening;
+  final VoidCallback? onOnboardingCompletedOrDismissed;
 
   const ExpensePage({
     super.key,
     required this.bookId,
     required this.bookName,
+    this.bookSubtitle = '',
     required this.email,
     this.password = '',
+    this.addExpenseFabKey,
+    this.isOnboardingActive = false,
+    this.showAmountCoachmarkOnAdd = false,
+    this.onboardingOwnerScope,
+    this.onboardingService,
+    this.expenseRepository,
+    this.categoryRepository,
+    this.onboardingOpenAddTrigger,
+    this.onAddExpenseSheetOpening,
+    this.onOnboardingCompletedOrDismissed,
   });
 
   @override
@@ -41,12 +65,20 @@ class _ExpensePageState extends State<ExpensePage> {
   final TextEditingController searchController = TextEditingController();
   final TextEditingController amountController = TextEditingController();
 
-  final ExpenseRepository expenseRepo = ExpenseRepository();
-  final CategoryRepository categoryRepo = CategoryRepository();
+  late final ExpenseRepository expenseRepo =
+      widget.expenseRepository ?? ExpenseRepository();
+  late final CategoryRepository categoryRepo =
+      widget.categoryRepository ?? CategoryRepository();
 
-  late Future<List<dynamic>> _expensesFuture;
+  bool _hasLoadedInitialData = false;
+  bool _isLoadingInitial = true;
+  bool _initialLoadError = false;
+  bool _isReloadingExpenses = false;
+  bool _pendingReloadExpenses = false;
+  bool _pendingResetFilters = false;
   StreamSubscription<ConnectivityStatus>? _connectivitySubscription;
   StreamSubscription<DatabaseChangeEvent>? _dbEventSubscription;
+  bool _amountCoachmarkShownOnce = false;
 
   List<dynamic> allExpenses = [];
   List<dynamic> filteredExpenses = [];
@@ -73,9 +105,10 @@ class _ExpensePageState extends State<ExpensePage> {
   void initState() {
     super.initState();
     selectedMonth = DateTime.now().month;
-    _expensesFuture = fetchExpenses(widget.bookId, basicAuth);
+    unawaited(_loadInitialExpenses());
     fetchCategories();
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
+    widget.onboardingOpenAddTrigger?.addListener(_handleOnboardingOpenAdd);
 
     _dbEventSubscription = AppDataEvents.stream.listen((event) {
       if (!mounted) return;
@@ -213,7 +246,22 @@ class _ExpensePageState extends State<ExpensePage> {
   }
 
   @override
+  void didUpdateWidget(covariant ExpensePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.onboardingOpenAddTrigger != widget.onboardingOpenAddTrigger) {
+      oldWidget.onboardingOpenAddTrigger?.removeListener(_handleOnboardingOpenAdd);
+      widget.onboardingOpenAddTrigger?.addListener(_handleOnboardingOpenAdd);
+    }
+  }
+
+  void _handleOnboardingOpenAdd() {
+    if (!mounted) return;
+    _showAddExpenseDialog();
+  }
+
+  @override
   void dispose() {
+    widget.onboardingOpenAddTrigger?.removeListener(_handleOnboardingOpenAdd);
     _dbEventSubscription?.cancel();
     SyncEngine.syncingNotifier.removeListener(_onSyncStatusChanged);
     _connectivitySubscription?.cancel();
@@ -223,23 +271,105 @@ class _ExpensePageState extends State<ExpensePage> {
     super.dispose();
   }
 
-  void _reloadExpenses({bool resetFilters = true}) {
+  Future<void> _loadInitialExpenses({bool resetFilters = false}) async {
     if (!mounted) return;
     setState(() {
-      allExpenses.clear();
-      filteredExpenses.clear();
-
+      _isLoadingInitial = true;
+      _initialLoadError = false;
       if (resetFilters) {
-        selectedFilterCategory = "All";
-        selectedFilterType = "All";
-        selectedDateFilter = "All";
-        selectedSort = "Newest";
-        selectedMonth = DateTime.now().month;
-        searchController.clear();
-        isSearching = false;
+        _resetFilterFields();
       }
-      _expensesFuture = fetchExpenses(widget.bookId, basicAuth);
     });
+    try {
+      final data = await fetchExpenses(widget.bookId, basicAuth);
+      if (!mounted) return;
+      setState(() {
+        _isLoadingInitial = false;
+        _initialLoadError = false;
+        _hasLoadedInitialData = true;
+        _applyExpensesList(data);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingInitial = false;
+        _initialLoadError = true;
+      });
+    }
+  }
+
+  void _applyExpensesList(List<dynamic> data) {
+    allExpenses = List<dynamic>.from(data);
+    if (selectedMonth != null &&
+        allExpenses.isNotEmpty &&
+        !allExpenses.any((e) => _safeParseDate(e['date']).month == selectedMonth)) {
+      selectedMonth = null;
+    }
+    final query = searchController.text.trim();
+    filteredExpenses = _buildFilteredExpenses(
+      allExpenses,
+      searchQuery: query.isNotEmpty ? query : null,
+    );
+  }
+
+  void _reloadExpenses({bool resetFilters = true}) {
+    if (!mounted) return;
+    if (!_hasLoadedInitialData) {
+      unawaited(_loadInitialExpenses(resetFilters: resetFilters));
+      return;
+    }
+
+    if (resetFilters) {
+      setState(() {
+        _resetFilterFields();
+        filteredExpenses = _buildFilteredExpenses(allExpenses);
+      });
+    }
+
+    if (_isReloadingExpenses) {
+      _pendingReloadExpenses = true;
+      _pendingResetFilters = _pendingResetFilters || resetFilters;
+      return;
+    }
+    unawaited(_refreshExpensesQuietly());
+  }
+
+  void _resetFilterFields() {
+    selectedFilterCategory = "All";
+    selectedFilterType = "All";
+    selectedDateFilter = "All";
+    selectedSort = "Newest";
+    selectedMonth = DateTime.now().month;
+    searchController.clear();
+    isSearching = false;
+  }
+
+  Future<void> _refreshExpensesQuietly() async {
+    _isReloadingExpenses = true;
+    try {
+      while (mounted) {
+        _pendingReloadExpenses = false;
+        final shouldResetAfterFetch = _pendingResetFilters;
+        _pendingResetFilters = false;
+
+        final fresh = await fetchExpenses(widget.bookId, basicAuth);
+        if (!mounted) return;
+
+        setState(() {
+          _hasLoadedInitialData = true;
+          if (shouldResetAfterFetch) {
+            _resetFilterFields();
+          }
+          _applyExpensesList(fresh);
+        });
+
+        if (!_pendingReloadExpenses) break;
+      }
+    } catch (_) {
+      // Keep the current list rendered if a background refresh fails.
+    } finally {
+      _isReloadingExpenses = false;
+    }
   }
 
   @override
@@ -247,62 +377,47 @@ class _ExpensePageState extends State<ExpensePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFBF9F4);
 
-    return Scaffold(
-      backgroundColor: backgroundColor,
-      body: SafeArea(
-        child: FutureBuilder<List<dynamic>>(
-          future: _expensesFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
+    final items = filteredExpenses;
+    final income = calculateTotal(items, true);
+    final expense = calculateTotal(items, false);
+    final balance = income - expense;
 
-            if (snapshot.hasError) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.expense),
-                    const SizedBox(height: 12),
-                    const Text("Failed to load expenses"),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () => _reloadExpenses(resetFilters: false),
-                      child: const Text("Retry"),
-                    ),
-                  ],
-                ),
-              );
-            }
+    final hasActiveFilter = selectedFilterType != "All" || selectedFilterCategory != "All";
+    final showSearchBar =
+        !(allExpenses.isEmpty && widget.isOnboardingActive);
 
-            if (allExpenses.isEmpty && snapshot.hasData) {
-              allExpenses = List<dynamic>.from(snapshot.data!);
-              if (selectedMonth != null &&
-                  allExpenses.isNotEmpty &&
-                  !allExpenses.any((e) => _safeParseDate(e['date']).month == selectedMonth)) {
-                selectedMonth = null;
-              }
-              final query = searchController.text.trim();
-              filteredExpenses = _buildFilteredExpenses(allExpenses, searchQuery: query.isNotEmpty ? query : null);
-            }
-
-            final items = filteredExpenses;
-            final income = calculateTotal(items, true);
-            final expense = calculateTotal(items, false);
-            final balance = income - expense;
-
-            final hasActiveFilter = selectedFilterType != "All" || selectedFilterCategory != "All";
-
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeader(isDark),
+    Widget bodyContent;
+    if (!_hasLoadedInitialData && _isLoadingInitial) {
+      bodyContent = const AppLoading();
+    } else if (!_hasLoadedInitialData && _initialLoadError) {
+      bodyContent = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.expense),
+            const SizedBox(height: 12),
+            const Text("Failed to load expenses"),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: () => _reloadExpenses(resetFilters: false),
+              child: const Text("Retry"),
+            ),
+          ],
+        ),
+      );
+    } else {
+      bodyContent = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(isDark),
                   const SizedBox(height: 14),
                   _buildSummaryCard(balance, income, expense, isDark),
-                  const SizedBox(height: 14),
-                  _buildSearchBar(isDark),
+                  if (showSearchBar) ...[
+                    const SizedBox(height: 14),
+                    _buildSearchBar(isDark),
+                  ],
                   if (hasActiveFilter) ...[
                     const SizedBox(height: 10),
                     _buildFilterChips(isDark),
@@ -317,14 +432,25 @@ class _ExpensePageState extends State<ExpensePage> {
                                 title: "No matching expenses found",
                                 description: "Try another month, category or keyword.",
                               )
-                            : AppEmptyState(
-                                icon: Icons.receipt_long_rounded,
-                                title: "No Expenses Yet",
-                                description:
-                                    "Start by adding your first income or expense transaction.",
-                                buttonLabel: "Add Transaction",
-                                onButtonPressed: _showAddExpenseDialog,
-                              ))
+                            : (widget.isOnboardingActive
+                                ? AppEmptyState(
+                                    icon: Icons.receipt_long_rounded,
+                                    title: "No Records Yet",
+                                    description:
+                                        "Start by adding your first income or expense record.",
+                                    buttonLabel: "Add Record",
+                                    buttonKey: widget.addExpenseFabKey,
+                                    onButtonPressed: _showAddExpenseDialog,
+                                  )
+                                : AppEmptyState(
+                                    icon: Icons.receipt_long_rounded,
+                                    title: "No Expenses Yet",
+                                    description:
+                                        "Start by adding your first income or expense transaction.",
+                                    buttonLabel: "Add Transaction",
+                                    buttonKey: widget.addExpenseFabKey,
+                                    onButtonPressed: _showAddExpenseDialog,
+                                  )))
                         : ListView.builder(
                             physics: const BouncingScrollPhysics(),
                             padding: const EdgeInsets.only(bottom: 90),
@@ -399,13 +525,20 @@ class _ExpensePageState extends State<ExpensePage> {
                             },
                           ),
                   ),
-                ],
-              ),
-            );
-          },
-        ),
+                  ],
+                ),
+              );
+    }
+
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        child: bodyContent,
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: allExpenses.isEmpty
+          ? null
+          : FloatingActionButton(
+              key: widget.addExpenseFabKey,
         backgroundColor: isDark ? AppColors.primaryAccent : const Color(0xFF1E4D38),
         foregroundColor: Colors.white,
         elevation: 4,
@@ -518,65 +651,71 @@ class _ExpensePageState extends State<ExpensePage> {
             ],
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DownloadPdfButton(
-              bookId: widget.bookId,
-              bookName: widget.bookName,
-              compact: true,
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () {
-                showModalBottomSheet(
-                  context: context,
-                  backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                  builder: (ctx) => ExpenseFilterSheet(
-                    categories: categories,
-                    bookName: widget.bookName,
-                    initialCategory: selectedFilterCategory,
-                    initialType: selectedFilterType,
-                    initialDateFilter: selectedDateFilter,
-                    initialSort: selectedSort,
-                    onApply: (date, type, sort, category) {
-                      setState(() {
-                        selectedDateFilter = date;
-                        selectedFilterType = type;
-                        selectedSort = sort;
-                        selectedFilterCategory = category;
-                        _updateFilteredExpenses();
-                      });
-                    },
-                    onReset: () {
-                      setState(() {
-                        selectedFilterCategory = "All";
-                        selectedFilterType = "All";
-                        selectedDateFilter = "All";
-                        selectedSort = "Newest";
-                        _updateFilteredExpenses();
-                      });
-                    },
-                  ),
-                );
-              },
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                child: Text(
-                  "Filter",
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.primaryAccent : AppColors.primary,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DownloadPdfButton(
+                  bookId: widget.bookId,
+                  bookName: widget.bookName,
+                  compact: true,
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () {
+                    showModalBottomSheet(
+                      context: context,
+                      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                      ),
+                      builder: (ctx) => ExpenseFilterSheet(
+                        categories: categories,
+                        bookName: widget.bookName,
+                        initialCategory: selectedFilterCategory,
+                        initialType: selectedFilterType,
+                        initialDateFilter: selectedDateFilter,
+                        initialSort: selectedSort,
+                        onApply: (date, type, sort, category) {
+                          setState(() {
+                            selectedDateFilter = date;
+                            selectedFilterType = type;
+                            selectedSort = sort;
+                            selectedFilterCategory = category;
+                            _updateFilteredExpenses();
+                          });
+                        },
+                        onReset: () {
+                          setState(() {
+                            selectedFilterCategory = "All";
+                            selectedFilterType = "All";
+                            selectedDateFilter = "All";
+                            selectedSort = "Newest";
+                            _updateFilteredExpenses();
+                          });
+                        },
+                      ),
+                    );
+                  },
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                    child: Text(
+                      "Filter",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.primaryAccent : AppColors.primary,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ],
     );
@@ -598,7 +737,9 @@ class _ExpensePageState extends State<ExpensePage> {
         ),
         const SizedBox(height: 2),
         Text(
-          "Daily spending",
+          widget.bookSubtitle.trim().isNotEmpty
+              ? widget.bookSubtitle.trim()
+              : (widget.isOnboardingActive ? "Your first book" : "Daily spending"),
           style: TextStyle(
             fontSize: 14,
             color: isDark ? AppColors.textMuted : AppColors.textSecondary,
@@ -708,6 +849,8 @@ class _ExpensePageState extends State<ExpensePage> {
             color: isDark ? AppColors.textMuted : const Color(0xFF8C8C88),
             fontSize: 14,
           ),
+          filled: false,
+          fillColor: Colors.transparent,
           suffixIcon: searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
@@ -1032,8 +1175,19 @@ class _ExpensePageState extends State<ExpensePage> {
     return MoneyUtils.fromMinorUnits(totalMinor);
   }
 
-  void _showAddExpenseDialog() {
-    showModalBottomSheet(
+  Future<void> _showAddExpenseDialog() async {
+    widget.onAddExpenseSheetOpening?.call();
+    if (categories.isEmpty) {
+      await fetchCategories();
+      if (!mounted) return;
+    }
+
+    final bool showCoachmark =
+        widget.showAmountCoachmarkOnAdd && !_amountCoachmarkShownOnce;
+    bool onboardingFinishedDuringSheet = false;
+    bool expenseWasSaved = false;
+
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1044,7 +1198,26 @@ class _ExpensePageState extends State<ExpensePage> {
           bookName: widget.bookName,
           basicAuth: basicAuth,
           categories: categories,
-          onExpenseSaved: () => _reloadExpenses(resetFilters: false),
+          expenseRepository: expenseRepo,
+          categoryRepository: categoryRepo,
+          showOnboardingAmountCoachmark: showCoachmark,
+          onboardingOwnerScope: widget.onboardingOwnerScope,
+          onboardingService: widget.onboardingService,
+          onAmountCoachmarkAcknowledged: () {
+            _amountCoachmarkShownOnce = true;
+          },
+          onOnboardingCompleted: () {
+            _amountCoachmarkShownOnce = true;
+            onboardingFinishedDuringSheet = true;
+          },
+          onOnboardingDismissed: () {
+            _amountCoachmarkShownOnce = true;
+            widget.onOnboardingCompletedOrDismissed?.call();
+          },
+          onExpenseSaved: () {
+            expenseWasSaved = true;
+            _reloadExpenses(resetFilters: false);
+          },
           onQuickCategoryCreated: (newCat) {
             setState(() {
               categories.add(newCat);
@@ -1052,7 +1225,17 @@ class _ExpensePageState extends State<ExpensePage> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      // Wait until the bottom sheet finishes closing before clearing the
+      // onboarding tour banner so the subtitle behind the modal does not
+      // visibly jump from "Your first book" to "Daily spending" mid-slide.
+      if (onboardingFinishedDuringSheet && mounted) {
+        widget.onOnboardingCompletedOrDismissed?.call();
+      }
+      if (expenseWasSaved && mounted) {
+        unawaited(RateAppDialog.showIfEligible(context));
+      }
+    });
   }
 
   void _showEditDialog(Map<String, dynamic> item) {

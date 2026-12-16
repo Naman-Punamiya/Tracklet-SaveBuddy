@@ -47,7 +47,8 @@ void main() {
       }
 
       expect(find.text('No Expenses Yet'), findsOneWidget);
-      expect(find.widgetWithText(FloatingActionButton, 'Add Expense'), findsOneWidget);
+      expect(find.text('Add Transaction'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
     });
 
     testWidgets('opens Add Expense modal bottom sheet and validates inputs', (WidgetTester tester) async {
@@ -83,7 +84,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add Expense'));
+      await tester.tap(find.text('Add Transaction'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
@@ -129,7 +130,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      await tester.tap(find.widgetWithText(FloatingActionButton, 'Add Expense'));
+      await tester.tap(find.text('Add Transaction'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
@@ -144,6 +145,54 @@ void main() {
 
       expect(find.text('Grocery Purchase'), findsWidgets);
       expect(find.text('Expense Added Successfully'), findsOneWidget);
+      expect(find.widgetWithText(FloatingActionButton, 'Add Expense'), findsOneWidget);
+    });
+
+    testWidgets('opening a book that already has records immediately renders the corner add button', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final now = DateTime.now().toIso8601String();
+      late int bookId;
+      await tester.runAsync(() async {
+        bookId = await DatabaseHelper.instance.insertLocalBook({
+          'name': 'Existing Ledger',
+          'created_at': now,
+          'updated_at': now,
+        });
+        await DatabaseHelper.instance.insertLocalExpense({
+          'book_id': bookId,
+          'description': 'Morning Coffee',
+          'amount': 120.0,
+          'amount_minor': 12000,
+          'credit': 0,
+          'date': now,
+          'created_at': now,
+          'updated_at': now,
+        });
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ExpensePage(
+            bookId: bookId.toString(),
+            bookName: 'Existing Ledger',
+            email: 'user@test.com',
+            password: 'password',
+          ),
+        ),
+      );
+      for (int i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.text('Morning Coffee'), findsOneWidget);
+      expect(find.widgetWithText(FloatingActionButton, 'Add Expense'), findsOneWidget);
     });
   });
 }

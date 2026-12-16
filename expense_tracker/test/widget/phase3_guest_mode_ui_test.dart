@@ -126,8 +126,9 @@ void main() {
 
       expect(find.text('User 99 Hidden Book'), findsNothing);
       expect(find.text('No Books Yet'), findsOneWidget);
+      expect(find.text('New book'), findsNothing);
 
-      await tester.tap(find.text('New book'));
+      await tester.tap(find.text('Create Book'));
       await tester.pumpAndSettle();
       final dialogFields = find.descendant(
         of: find.byType(AlertDialog),
@@ -139,6 +140,7 @@ void main() {
       await pumpFrames(tester, count: 10);
 
       expect(find.text('Guest Travel Ledger'), findsOneWidget);
+      expect(find.text('New book'), findsOneWidget);
 
       // Add 2 expenses to the Guest book so BookPage entry count updates
       await tester.runAsync(() async {

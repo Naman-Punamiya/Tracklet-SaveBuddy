@@ -3,7 +3,73 @@ import 'package:flutter/material.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 
+/// Reusable Book name & subtitle input fields shared by [BookDialogs] and onboarding.
+class BookFormFields extends StatelessWidget {
+  final TextEditingController nameController;
+  final TextEditingController subtitleController;
+  final String? nameError;
+  final String? nameHelperText;
+  final bool autofocusName;
+  final ValueChanged<String>? onNameChanged;
+
+  const BookFormFields({
+    super.key,
+    required this.nameController,
+    required this.subtitleController,
+    this.nameError,
+    this.nameHelperText,
+    this.autofocusName = true,
+    this.onNameChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: nameController,
+          autofocus: autofocusName,
+          onChanged: onNameChanged,
+          decoration: InputDecoration(
+            labelText: "Book Name",
+            hintText: "e.g. Personal Expenses, Travel",
+            helperText: nameHelperText,
+            helperMaxLines: 2,
+            errorText: nameError,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: context.appPrimary, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: subtitleController,
+          decoration: InputDecoration(
+            labelText: "Book Subtitle",
+            hintText: "Optional short note or tag",
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: context.appPrimary, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class BookDialogs {
+  static String? validateBookName(String rawName) {
+    if (rawName.trim().isEmpty) {
+      return "Book name must not be empty";
+    }
+    return null;
+  }
+
   static void showAddBookDialog({
     required BuildContext context,
     required TextEditingController nameController,
@@ -24,37 +90,17 @@ class BookDialogs {
               "Add Book",
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: "Book Name",
-                    hintText: "e.g. Personal Expenses, Travel",
-                    errorText: nameError,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: context.appPrimary, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: subtitleController,
-                  decoration: InputDecoration(
-                    labelText: "Book Subtitle",
-                    hintText: "Optional short note or tag",
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: context.appPrimary, width: 1.5),
-                    ),
-                  ),
-                ),
-              ],
+            content: BookFormFields(
+              nameController: nameController,
+              subtitleController: subtitleController,
+              nameError: nameError,
+              onNameChanged: (_) {
+                if (nameError != null) {
+                  dialogSetState(() {
+                    nameError = null;
+                  });
+                }
+              },
             ),
             actions: [
               TextButton(
@@ -64,9 +110,10 @@ class BookDialogs {
               ElevatedButton(
                 onPressed: () async {
                   final trimmedName = nameController.text.trim();
-                  if (trimmedName.isEmpty) {
+                  final validationError = validateBookName(trimmedName);
+                  if (validationError != null) {
                     dialogSetState(() {
-                      nameError = "Book name must not be empty";
+                      nameError = validationError;
                     });
                     return;
                   }

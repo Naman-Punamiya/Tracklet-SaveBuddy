@@ -289,11 +289,16 @@ class BookRepository {
   }
 
   Future<void> addBook(String name, String subtitle, String basicAuth) async {
+    await addBookReturningId(name, subtitle, basicAuth);
+  }
+
+  Future<int> addBookReturningId(
+      String name, String subtitle, String basicAuth) async {
     final nowStr = DateTime.now().toIso8601String();
     final capturedScope = _resolveActiveSyncScope();
     final clientId = DatabaseHelper.generateUuidV4();
 
-    await _runGuardedWrite('BookRepository.addBook', capturedScope, (permit) async {
+    return await _runGuardedWrite('BookRepository.addBook', capturedScope, (permit) async {
       permit.setStage('local_sqlite_write');
       // 1. Save SQLite local
       final Map<String, dynamic> row = {
@@ -315,11 +320,11 @@ class BookRepository {
       permit.setStage('connectivity_check');
       // 2. Call API if authenticated and online (never in Guest Mode)
       if (!permit.canProceedWithCloudOrPostHttpWrite(basicAuth, ownerScope: capturedScope)) {
-        return;
+        return localId;
       }
       if (await ConnectivityService.isOnline()) {
         if (!permit.canProceedWithCloudOrPostHttpWrite(basicAuth, ownerScope: capturedScope)) {
-          return;
+          return localId;
         }
         try {
           permit.setStage('http_request');
@@ -334,7 +339,7 @@ class BookRepository {
             }),
           ).timeout(const Duration(seconds: 15));
           if (!permit.canProceedWithCloudOrPostHttpWrite(basicAuth, ownerScope: capturedScope)) {
-            return;
+            return localId;
           }
           permit.setStage('post_http_sqlite_write');
           if (res.statusCode == 200 || res.statusCode == 201) {
@@ -366,6 +371,7 @@ class BookRepository {
           }
         }
       }
+      return localId;
     });
   }
 
@@ -1418,9 +1424,33 @@ class ExpenseRepository {
     bool isCredit,
     String? categoryId,
     String? categoryName,
-    String basicAuth,
-  ) async {
+    String basicAuth, {
+    DateTime? date,
+  }) async {
+    await addExpenseReturningId(
+      description,
+      amount,
+      bookId,
+      isCredit,
+      categoryId,
+      categoryName,
+      basicAuth,
+      date: date,
+    );
+  }
+
+  Future<int> addExpenseReturningId(
+    String description,
+    String amount,
+    String bookId,
+    bool isCredit,
+    String? categoryId,
+    String? categoryName,
+    String basicAuth, {
+    DateTime? date,
+  }) async {
     final nowStr = DateTime.now().toIso8601String();
+    final dateStr = (date ?? DateTime.now()).toIso8601String();
     final localBookId = int.parse(bookId);
     final localCategoryId = categoryId != null ? int.parse(categoryId) : null;
     final int amountMinor = MoneyUtils.toMinorUnits(amount);
@@ -1428,7 +1458,7 @@ class ExpenseRepository {
     final capturedScope = _resolveActiveSyncScope();
     final clientId = DatabaseHelper.generateUuidV4();
 
-    await _runGuardedWrite('ExpenseRepository.addExpense', capturedScope, (permit) async {
+    return await _runGuardedWrite('ExpenseRepository.addExpense', capturedScope, (permit) async {
       permit.setStage('local_sqlite_write');
       // 1. Save SQLite local
       final Map<String, dynamic> row = {
@@ -1437,7 +1467,7 @@ class ExpenseRepository {
         'amount': parsedAmount,
         'amount_minor': amountMinor,
         'credit': isCredit ? 1 : 0,
-        'date': nowStr,
+        'date': dateStr,
         'book_id': localBookId,
         'category_id': localCategoryId,
         'created_at': nowStr,
@@ -1454,11 +1484,11 @@ class ExpenseRepository {
       permit.setStage('connectivity_check');
       // 2. Call API if authenticated and online (never in Guest Mode)
       if (!permit.canProceedWithCloudOrPostHttpWrite(basicAuth, ownerScope: capturedScope)) {
-        return;
+        return localId;
       }
       if (await ConnectivityService.isOnline()) {
         if (!permit.canProceedWithCloudOrPostHttpWrite(basicAuth, ownerScope: capturedScope)) {
-          return;
+          return localId;
         }
         try {
           permit.setStage('http_request');
@@ -1475,7 +1505,7 @@ class ExpenseRepository {
               'description': description,
               'amount': parsedAmount,
               'credit': isCredit,
-              'date': nowStr,
+              'date': dateStr,
               'book': {'id': serverBookId},
             };
             if (serverCategoryId != null) {
@@ -1490,7 +1520,7 @@ class ExpenseRepository {
               body: jsonEncode(body),
             ).timeout(const Duration(seconds: 15));
             if (!permit.canProceedWithCloudOrPostHttpWrite(basicAuth, ownerScope: capturedScope)) {
-              return;
+              return localId;
             }
             permit.setStage('post_http_sqlite_write');
             if (res.statusCode == 200 || res.statusCode == 201) {
@@ -1523,6 +1553,7 @@ class ExpenseRepository {
           }
         }
       }
+      return localId;
     });
   }
 
