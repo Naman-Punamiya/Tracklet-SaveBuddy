@@ -34,11 +34,11 @@ class LegacyRecoveryBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFFDF8EC);
+    final cardBg = isDark ? AppColors.darkCard : const Color(0xFFFDF8EC);
     final borderColor =
-        isDark ? AppColors.warning.withValues(alpha: 0.4) : const Color(0xFFE7D39F);
+        isDark ? AppColors.warningDark.withValues(alpha: 0.4) : const Color(0xFFE7D39F);
     final accent = isDark ? AppColors.primaryAccent : AppColors.primary;
-    final warnColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final warnColor = isDark ? AppColors.warningDark : const Color(0xFFB45309);
 
     return Container(
       width: double.infinity,
@@ -103,14 +103,14 @@ class LegacyRecoveryBanner extends StatelessWidget {
                   Text(
                     "Income: ${CurrencyService.format(summary.totalIncome)}",
                     style: AppTextTheme.bodySmallFor(context).copyWith(
-                      color: AppColors.income,
+                      color: context.appIncome,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     "Expenses: ${CurrencyService.format(summary.totalExpenses)}",
                     style: AppTextTheme.bodySmallFor(context).copyWith(
-                      color: AppColors.expense,
+                      color: context.appExpense,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -139,10 +139,10 @@ class LegacyRecoveryBanner extends StatelessWidget {
               ElevatedButton(
                 onPressed: isBusy ? null : onClaim,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  minimumSize: const Size(0, 36),
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  minimumSize: const Size(48, 44),
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                 ),
                 child: const Text("Claim"),
@@ -152,8 +152,8 @@ class LegacyRecoveryBanner extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: accent,
                   side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  minimumSize: const Size(48, 44),
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                 ),
                 child: const Text("Review"),
@@ -161,17 +161,18 @@ class LegacyRecoveryBanner extends StatelessWidget {
               TextButton(
                 onPressed: isBusy ? null : onDiscard,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.expense,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  minimumSize: const Size(0, 36),
+                  foregroundColor: context.appExpense,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  minimumSize: const Size(48, 44),
                 ),
                 child: const Text("Discard"),
               ),
               TextButton(
                 onPressed: isBusy ? null : onPostpone,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  minimumSize: const Size(0, 36),
+                  foregroundColor: context.appTextSecondary,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  minimumSize: const Size(48, 44),
                 ),
                 child: const Text("Later"),
               ),

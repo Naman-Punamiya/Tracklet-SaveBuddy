@@ -56,6 +56,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
   bool _isLoading = true;
   bool _isSaving = false;
   bool _bookWasDeletedNotice = false;
+  late bool _isCredit;
   String? _savedConfirmationText;
   String? _errorMessage;
 
@@ -71,6 +72,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
     _expenseRepo = widget.expenseRepository ?? ExpenseRepository();
     _categoryRepo = widget.categoryRepository ?? CategoryRepository();
     _widgetService = widget.homeWidgetService ?? HomeWidgetService.instance;
+    _isCredit = widget.initialIsCredit;
     _loadInitialData();
   }
 
@@ -265,7 +267,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
         description,
         parsed.toStringAsFixed(2),
         bookIdStr,
-        widget.initialIsCredit,
+        _isCredit,
         catId,
         catName,
         basicAuth,
@@ -551,9 +553,11 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
               style: AppTextTheme.bodyMediumFor(context).copyWith(height: 1.4),
             ),
             const SizedBox(height: AppSpacing.xxLarge),
-            SizedBox(
-              width: 200,
-              height: AppDimensions.buttonHeight50,
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: 200,
+                minHeight: AppDimensions.buttonHeight50,
+              ),
               child: ElevatedButton(
                 onPressed: () {
                   if (widget.onOpenBooksRequested != null) {
@@ -563,8 +567,8 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: isDark ? const Color(0xFF052E23) : Colors.white,
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: AppRadius.medium,
                   ),
@@ -603,12 +607,12 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
                         color: AppColors.warning.withValues(alpha: 0.45),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
                         Icon(Icons.info_outline_rounded,
-                            size: 18, color: AppColors.warning),
-                        SizedBox(width: 8),
-                        Expanded(
+                            size: 18, color: context.appWarning),
+                        const SizedBox(width: 8),
+                        const Expanded(
                           child: Text(
                             'Your previously selected book was deleted. Please choose another book.',
                             style: TextStyle(
@@ -631,27 +635,67 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
                           .withValues(alpha: isDark ? 0.22 : 0.10),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.expense.withValues(alpha: 0.45),
+                        color: context.appExpense.withValues(alpha: 0.45),
                       ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline_rounded,
-                            size: 18, color: AppColors.expense),
+                        Icon(Icons.error_outline_rounded,
+                            size: 18, color: context.appExpense),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.expense,
+                              color: context.appExpense,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
+
+                // Expense / Income Switcher
+                Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Expense'),
+                      selected: !_isCredit,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() => _isCredit = false),
+                      selectedColor: accent,
+                      backgroundColor: cardColor,
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: !_isCredit
+                            ? context.appOnPrimary
+                            : (isDark ? Colors.white : AppColors.textPrimary),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('Income'),
+                      selected: _isCredit,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() => _isCredit = true),
+                      selectedColor: accent,
+                      backgroundColor: cardColor,
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _isCredit
+                            ? context.appOnPrimary
+                            : (isDark ? Colors.white : AppColors.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
 
                 // 1. Primary Amount Card
                 Container(
@@ -767,17 +811,15 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
                         label: Text(book['name']?.toString() ?? 'Book'),
                         selected: isSelected,
                         onSelected: _isSaving ? null : (_) => _selectBook(book),
-                        selectedColor: accent,
+                        selectedColor: context.appButtonBg,
                         backgroundColor: cardColor,
                         labelStyle: TextStyle(
                           fontSize: 13.5,
                           fontWeight:
                               isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected
-                              ? (isDark
-                                  ? const Color(0xFF052E23)
-                                  : Colors.white)
-                              : (isDark ? Colors.white : AppColors.textPrimary),
+                              ? context.appOnPrimary
+                              : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary),
                         ),
                         side: BorderSide(
                           color: isSelected
@@ -827,17 +869,15 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
                         onSelected: _isSaving
                             ? null
                             : (_) => setState(() => _selectedCategory = cat),
-                        selectedColor: accent,
+                        selectedColor: context.appButtonBg,
                         backgroundColor: cardColor,
                         labelStyle: TextStyle(
                           fontSize: 13,
                           fontWeight:
                               isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected
-                              ? (isDark
-                                  ? const Color(0xFF052E23)
-                                  : Colors.white)
-                              : (isDark ? Colors.white : AppColors.textPrimary),
+                              ? context.appOnPrimary
+                              : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary),
                         ),
                         side: BorderSide(
                           color: isSelected
@@ -908,9 +948,8 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
               key: const Key('quick_expense_save_button'),
               onPressed: _isSaving ? null : _save,
               style: ElevatedButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor:
-                    isDark ? const Color(0xFF052E23) : Colors.white,
+                backgroundColor: context.appButtonBg,
+                foregroundColor: context.appOnPrimary,
                 elevation: 1,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -918,7 +957,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
               ),
               child: _isSaving
                   ? AppButtonLoading(
-                      color: isDark ? const Color(0xFF052E23) : Colors.white,
+                      color: context.appOnPrimary,
                     )
                   : const Text(
                       'Save Expense',

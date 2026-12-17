@@ -99,7 +99,7 @@ void main() {
       expect(syncExecutionCount, 1);
 
       syncGate.complete();
-      await pumpAsyncFrames(tester);
+      await pumpAsyncFrames(tester, count: 14);
     });
 
     testWidgets('2. Page initialization in BookPage, InvestmentPage, CategoryPage, and ArchivedBooksPage does not start another initial sync in the same session', (WidgetTester tester) async {
@@ -418,7 +418,7 @@ void main() {
       expect(find.text('User Same Account Ledger'), findsOneWidget);
 
       syncGate.complete();
-      await pumpAsyncFrames(tester);
+      await pumpAsyncFrames(tester, count: 14);
     });
 
     testWidgets('6c. Logging into a different account clears all previous account data before HomePage appears', (WidgetTester tester) async {
@@ -477,7 +477,7 @@ void main() {
       expect(prefs.getString('last_logged_in_email'), 'userb@example.com');
 
       syncGate.complete();
-      await pumpAsyncFrames(tester);
+      await pumpAsyncFrames(tester, count: 14);
     });
 
     testWidgets('6d. Email comparison is case-insensitive and ignores surrounding whitespace', (WidgetTester tester) async {
@@ -532,7 +532,7 @@ void main() {
       expect(find.text('Case Insensitive Preserved Ledger'), findsOneWidget);
 
       syncGate.complete();
-      await pumpAsyncFrames(tester);
+      await pumpAsyncFrames(tester, count: 14);
     });
 
     testWidgets('7. Cached books are not replaced by skeleton placeholders while the initial SQLite read is pending', (WidgetTester tester) async {

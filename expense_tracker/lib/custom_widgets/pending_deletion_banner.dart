@@ -62,9 +62,8 @@ class PendingDeletionBanner extends StatelessWidget {
           TextButton(
             onPressed: isRetrying ? null : onRetry,
             style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              minimumSize: const Size(48, 44),
             ),
             child: isRetrying
                 ? SizedBox(

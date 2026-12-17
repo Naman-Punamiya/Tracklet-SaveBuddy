@@ -195,10 +195,10 @@ class _WelcomePageState extends State<WelcomePage> {
                             onPressed:
                                 _isStartingGuest ? null : _continueAsGuest,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: context.appButtonBg,
                               disabledBackgroundColor:
-                                  AppColors.primary.withValues(alpha: 0.6),
-                              foregroundColor: AppColors.textWhite,
+                                  context.appButtonBg.withValues(alpha: 0.6),
+                              foregroundColor: context.appOnPrimary,
                               elevation: 2,
                               shadowColor: AppColors.shadowPrimary,
                               shape: RoundedRectangleBorder(
@@ -312,7 +312,7 @@ class _FeatureLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 22, color: accentColor),
+        ExcludeSemantics(child: Icon(icon, size: 22, color: accentColor)),
         const SizedBox(width: AppSpacing.medium),
         Expanded(
           child: Column(

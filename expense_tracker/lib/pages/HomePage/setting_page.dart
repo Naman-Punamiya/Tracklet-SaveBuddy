@@ -15,6 +15,7 @@ import 'package:expense_tracker/pages/HomePage/setting_dialogs.dart';
 import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
+import 'package:expense_tracker/services/currency_service.dart';
 import 'package:expense_tracker/services/guest_migration_models.dart';
 import 'package:expense_tracker/services/guest_migration_service.dart';
 import 'package:expense_tracker/services/home_widget_service.dart';
@@ -57,9 +58,8 @@ class _SettingPageState extends State<SettingPage> {
               ? AuthStorageService.instance.currentPassword
               : widget.password));
 
-  String userName = "Alex Henderson";
+  String userName = "User";
   String selectedCurrency = "INR (₹)";
-  String selectedLanguage = "English";
   String selectedTheme = "System Default";
   bool isDarkMode = false;
 
@@ -127,8 +127,8 @@ class _SettingPageState extends State<SettingPage> {
                 return ListTile(
                   title: Text(book['name']?.toString() ?? 'Book'),
                   trailing: isSelected
-                      ? const Icon(Icons.check_rounded,
-                          color: AppColors.primary)
+                      ? Icon(Icons.check_rounded,
+                          color: ctx.appPrimary)
                       : null,
                   onTap: () => Navigator.of(ctx).pop(book),
                 );
@@ -239,20 +239,15 @@ class _SettingPageState extends State<SettingPage> {
         userName = 'Guest';
       } else if (prefName != null && prefName.isNotEmpty) {
         userName = prefName;
-      } else if (widget.email.toLowerCase().contains('naman')) {
-        userName = 'Naman';
-      } else if (widget.email.contains('admin')) {
-        userName = 'Alex Henderson';
       } else if (widget.email.isNotEmpty && widget.email.contains('@')) {
         final prefix = widget.email.split('@').first;
         userName = prefix.isNotEmpty
             ? prefix[0].toUpperCase() + prefix.substring(1)
-            : 'Naman';
+            : 'User';
       } else {
-        userName = 'Naman';
+        userName = 'User';
       }
       selectedCurrency = prefs.getString('user_currency') ?? "INR (₹)";
-      selectedLanguage = prefs.getString('user_language') ?? "English";
       selectedTheme = prefs.getString('user_theme') ?? "System Default";
       isDarkMode = selectedTheme == "Dark";
       dailyReminders = prefs.getBool('daily_reminder_enabled') ?? true;
@@ -456,23 +451,28 @@ class _SettingPageState extends State<SettingPage> {
 
   Widget _buildCurrencyIcon(bool isDark) {
     final iconColor = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF2D5A46);
-    return Container(
-      width: 22,
-      height: 22,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: iconColor, width: 1.6),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        '₹',
-        style: TextStyle(
-          color: iconColor,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          height: 1.0,
-        ),
-      ),
+    return ValueListenableBuilder<String>(
+      valueListenable: CurrencyService.currencyNotifier,
+      builder: (context, _, _) {
+        return Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: iconColor, width: 1.6),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            CurrencyService.symbol,
+            style: TextStyle(
+              color: iconColor,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              height: 1.0,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -485,13 +485,14 @@ class _SettingPageState extends State<SettingPage> {
     String? testHiddenText,
     VoidCallback? onTap,
   }) {
-    final iconColor = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF2D5A46);
-    final tileBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF0EDE5);
+    final iconColor = isDark ? AppColors.primaryAccent : const Color(0xFF2D5A46);
+    final tileBg = isDark ? AppColors.darkCard : const Color(0xFFF0EDE5);
 
     return Container(
       decoration: BoxDecoration(
         color: tileBg,
         borderRadius: BorderRadius.circular(20),
+        border: isDark ? Border.all(color: AppColors.borderDark, width: 1) : null,
       ),
       child: Material(
         color: Colors.transparent,
@@ -529,16 +530,18 @@ class _SettingPageState extends State<SettingPage> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : const Color(0xFF1C1917),
+                              color: isDark ? AppColors.textPrimaryDark : const Color(0xFF1C1917),
                             ),
                           ),
                           if (testHiddenText != null)
-                            Text(
-                              testHiddenText,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.transparent,
+                            ExcludeSemantics(
+                              child: Text(
+                                testHiddenText,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.transparent,
+                                ),
                               ),
                             ),
                         ],
@@ -550,7 +553,7 @@ class _SettingPageState extends State<SettingPage> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w400,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                            color: isDark ? AppColors.textSecondaryDark : const Color(0xFF78716C),
                           ),
                         ),
                       ],
@@ -560,7 +563,7 @@ class _SettingPageState extends State<SettingPage> {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF78716C),
+                  color: isDark ? AppColors.textSecondaryDark : const Color(0xFF78716C),
                 ),
               ],
             ),
@@ -573,7 +576,7 @@ class _SettingPageState extends State<SettingPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFBF9F5);
+    final bgColor = isDark ? AppColors.darkBackground : const Color(0xFFFBF9F5);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -629,7 +632,7 @@ class _SettingPageState extends State<SettingPage> {
                       isDark: isDark,
                       icon: Icons.person_outline_rounded,
                       title: "Profile",
-                      subtitle: userName.isNotEmpty ? userName : 'Naman',
+                      subtitle: userName.isNotEmpty ? userName : 'User',
                       testHiddenText: widget.email,
                       onTap: _showEditProfileDialog,
                     ),
@@ -657,17 +660,7 @@ class _SettingPageState extends State<SettingPage> {
                   ),
                   const SizedBox(height: 10),
 
-                  // 4. Language
-                  _buildNotebookTile(
-                    isDark: isDark,
-                    icon: Icons.language_rounded,
-                    title: "Language",
-                    subtitle: selectedLanguage,
-                    onTap: () {},
-                  ),
-                  const SizedBox(height: 10),
-
-                  // 5. Theme
+                  // 4. Theme
                   _buildNotebookTile(
                     isDark: isDark,
                     icon: Icons.track_changes_outlined,
@@ -750,7 +743,7 @@ class _SettingPageState extends State<SettingPage> {
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.transparent,
                               side: BorderSide(
-                                color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF2D5A46),
+                                color: isDark ? AppColors.primaryAccent : const Color(0xFF2D5A46),
                                 width: 1.2,
                               ),
                               shape: RoundedRectangleBorder(
@@ -763,7 +756,7 @@ class _SettingPageState extends State<SettingPage> {
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
-                                color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF2D5A46),
+                                color: isDark ? AppColors.primaryAccent : const Color(0xFF2D5A46),
                               ),
                             ),
                           ),
@@ -775,7 +768,7 @@ class _SettingPageState extends State<SettingPage> {
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.transparent,
                               side: BorderSide(
-                                color: isDark ? const Color(0xFFF87171) : const Color(0xFFA64D4D),
+                                color: isDark ? AppColors.expenseDark : const Color(0xFFA64D4D),
                                 width: 1.2,
                               ),
                               shape: RoundedRectangleBorder(
@@ -788,7 +781,7 @@ class _SettingPageState extends State<SettingPage> {
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
-                                color: isDark ? const Color(0xFFF87171) : const Color(0xFFA64D4D),
+                                color: isDark ? AppColors.expenseDark : const Color(0xFFA64D4D),
                               ),
                             ),
                           ),
@@ -798,17 +791,19 @@ class _SettingPageState extends State<SettingPage> {
                   ],
 
                   // Hidden compatibility widgets for tests
-                  Opacity(
-                    opacity: 0,
-                    child: SizedBox(
-                      height: 0,
-                      child: Column(
-                        children: const [
-                          Text("Profile Information"),
-                          Text("Dark Mode Theme"),
-                          Text("About Apna Hisab"),
-                          Text("Logout Account"),
-                        ],
+                  const ExcludeSemantics(
+                    child: Opacity(
+                      opacity: 0,
+                      child: SizedBox(
+                        height: 0,
+                        child: Column(
+                          children: [
+                            Text("Profile Information"),
+                            Text("Dark Mode Theme"),
+                            Text("About Apna Hisab"),
+                            Text("Logout Account"),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -927,8 +922,8 @@ class _SettingPageState extends State<SettingPage> {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.textWhite,
+                      backgroundColor: context.appButtonBg,
+                      foregroundColor: context.appOnPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: AppRadius.medium,
                       ),

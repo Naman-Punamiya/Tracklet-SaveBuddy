@@ -4,6 +4,7 @@ import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/repositories/repository.dart';
+import 'package:expense_tracker/services/currency_service.dart';
 
 class ExpenseDetailsDialog extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -20,7 +21,13 @@ class ExpenseDetailsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final description = item['description']?.toString() ?? '';
-    final amount = item['amount']?.toString() ?? '';
+    final amountRaw = item['amount'];
+    final double? amountVal = amountRaw is num
+        ? amountRaw.toDouble()
+        : double.tryParse(amountRaw?.toString() ?? '');
+    final formattedAmount = amountVal != null
+        ? CurrencyService.formatCompact(amountVal)
+        : '${CurrencyService.symbol}${amountRaw ?? ''}';
     final isCreditExpense = isTransactionCredit(item['credit']);
     final categoryName = item['category']?['name'] ?? item['category_name'] ?? 'Uncategorized';
 
@@ -43,13 +50,13 @@ class ExpenseDetailsDialog extends StatelessWidget {
               style: AppTextTheme.bodyLargeFor(context),
             ),
             const SizedBox(height: 8),
-            Text("Amount: ₹$amount", style: AppTextTheme.bodyMediumFor(context)),
+            Text("Amount: $formattedAmount", style: AppTextTheme.bodyMediumFor(context)),
             const SizedBox(height: 8),
             Text(
               isCreditExpense ? "Type: Credit" : "Type: Debit",
               style: TextStyle(
                 fontSize: 15,
-                color: isCreditExpense ? AppColors.income : AppColors.expense,
+                color: isCreditExpense ? context.appIncome : context.appExpense,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -71,7 +78,7 @@ class ExpenseDetailsDialog extends StatelessWidget {
             Navigator.pop(context);
             onDelete();
           },
-          child: const Text("Delete", style: TextStyle(color: AppColors.expense, fontWeight: FontWeight.bold)),
+          child: Text("Delete", style: TextStyle(color: context.appExpense, fontWeight: FontWeight.bold)),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),

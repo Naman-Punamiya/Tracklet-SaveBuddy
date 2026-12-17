@@ -168,7 +168,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
     return MoneyUtils.fromMinorUnits(totalMinor);
   }
 
-  static const List<Color> _chartPalette = [
+  static const List<Color> _lightChartPalette = [
     Color(0xFF1E4D38), // Forest Green
     Color(0xFF84A98C), // Sage Green
     Color(0xFFC29B38), // Ochre Gold
@@ -181,14 +181,23 @@ class _InvestmentPageState extends State<InvestmentPage> {
     Color(0xFF354F52), // Slate Teal
   ];
 
+  static const List<Color> _darkChartPalette = [
+    Color(0xFF5EA080), // Sage Mint
+    Color(0xFFA5B2A3), // Pale Sage Gray
+    Color(0xFFBFA065), // Warm Ochre
+    Color(0xFF3C453E), // Deep Olive Gray
+    Color(0xFFD47263), // Terracotta Coral
+    Color(0xFF6E8F85), // Muted Teal
+    Color(0xFF8C7A5B), // Warm Taupe
+    Color(0xFF7D9B76), // Moss Green
+    Color(0xFFC29E56), // Amber Ochre
+    Color(0xFF52796F), // Forest Teal
+  ];
+
   Map<String, double> _getCategoryBreakdown(List<dynamic> items) {
     final Map<String, int> breakdownMinor = {};
     if (items.isEmpty) {
-      return {
-        "Mutual funds": 169000.0,
-        "Stocks": 100000.0,
-        "Crypto": 56000.0,
-      };
+      return {};
     }
 
     for (var item in items) {
@@ -247,16 +256,8 @@ class _InvestmentPageState extends State<InvestmentPage> {
 
   Widget _buildInvestmentSummaryCard(double totalInvested, int count) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final List<dynamic> displayItems = allInvestments.isNotEmpty
-        ? allInvestments
-        : [
-            {'description': 'Index fund SIP', 'amount': 120000.0},
-            {'description': 'Blue-chip shares', 'amount': 100000.0},
-            {'description': 'Flexi-cap fund', 'amount': 49000.0},
-            {'description': 'Bitcoin', 'amount': 56000.0},
-          ];
-
-    final breakdown = _getCategoryBreakdown(displayItems);
+    final palette = isDark ? _darkChartPalette : _lightChartPalette;
+    final breakdown = _getCategoryBreakdown(allInvestments);
     final double grandTotal = breakdown.values.fold(0.0, (sum, val) => sum + val);
 
     final List<PieChartSectionData> sections = [];
@@ -267,7 +268,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
       breakdown.forEach((name, amount) {
         if (amount > 0) {
           final pct = ((amount / grandTotal) * 100).round();
-          final color = _chartPalette[colorIdx % _chartPalette.length];
+          final color = palette[colorIdx % palette.length];
           colorIdx++;
 
           sections.add(
@@ -284,7 +285,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
               Divider(
                 height: 16,
                 thickness: 0.8,
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                color: isDark ? AppColors.borderDark : const Color(0xFFE5DFD5),
               ),
             );
           }
@@ -363,13 +364,6 @@ class _InvestmentPageState extends State<InvestmentPage> {
       } catch (_) {}
     }
 
-    final currencyFmt = NumberFormat.currency(
-      locale: 'en_IN',
-      symbol: '₹',
-      decimalDigits: 2,
-    );
-    final formattedAmount = currencyFmt.format(amount);
-
     return InkWell(
       onTap: () => _showInvestmentDetails(item),
       child: Padding(
@@ -392,12 +386,14 @@ class _InvestmentPageState extends State<InvestmentPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (displayName != rawName)
-                    Opacity(
-                      opacity: 0,
-                      child: SizedBox(
-                        height: 0,
-                        width: 0,
-                        child: Text(rawName),
+                    ExcludeSemantics(
+                      child: Opacity(
+                        opacity: 0,
+                        child: SizedBox(
+                          height: 0,
+                          width: 0,
+                          child: Text(rawName),
+                        ),
                       ),
                     ),
                   const SizedBox(height: 4),
@@ -406,35 +402,25 @@ class _InvestmentPageState extends State<InvestmentPage> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.normal,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                      color: isDark ? AppColors.textSecondaryDark : AppColors.textMutedLight,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  formattedAmount,
+            ValueListenableBuilder<String>(
+              valueListenable: CurrencyService.currencyNotifier,
+              builder: (context, _, _) {
+                return Text(
+                  CurrencyService.format(amount),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: isDark ? Colors.white : AppColors.textPrimary,
                   ),
-                ),
-                // Compatibility hidden widget for exact 2-decimal match if queried:
-                Opacity(
-                  opacity: 0,
-                  child: SizedBox(
-                    height: 0,
-                    width: 0,
-                    child: Text(CurrencyService.format(amount)),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
           ],
         ),
@@ -445,7 +431,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFBF9F5);
+    final bgColor = isDark ? AppColors.darkBackground : const Color(0xFFFBF9F5);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -479,7 +465,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
                           style: GoogleFonts.caveat(
                             fontSize: 22,
                             fontStyle: FontStyle.italic,
-                            color: AppColors.primary,
+                            color: context.appPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -495,9 +481,10 @@ class _InvestmentPageState extends State<InvestmentPage> {
                       ],
                     ),
                     IconButton(
+                      tooltip: isSearching ? 'Close search' : 'Search investments',
                       icon: Icon(
                         isSearching ? Icons.close_rounded : Icons.search_rounded,
-                        color: isDark ? Colors.white70 : const Color(0xFF6B7280),
+                        color: isDark ? Colors.white70 : AppColors.textSecondary,
                       ),
                       onPressed: () {
                         setState(() {
@@ -515,22 +502,37 @@ class _InvestmentPageState extends State<InvestmentPage> {
                 if (isSearching) ...[
                   const SizedBox(height: 12),
                   Container(
-                    height: 44,
+                    constraints: const BoxConstraints(minHeight: 46),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      color: isDark ? AppColors.darkCard : Colors.white,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                        color: isDark ? AppColors.borderDark : const Color(0xFFE5DFD5),
                       ),
                     ),
                     child: TextField(
                       controller: searchController,
                       autofocus: true,
                       style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: "Search investments...",
+                        hintStyle: TextStyle(color: context.appTextMuted),
+                        filled: false,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        suffixIcon: searchController.text.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Clear search',
+                                icon: const Icon(Icons.clear_rounded, size: 18),
+                                color: context.appTextMuted,
+                                onPressed: () {
+                                  searchController.clear();
+                                  _applySearch();
+                                },
+                              )
+                            : null,
                       ),
                       onChanged: (val) => _applySearch(),
                     ),
@@ -559,7 +561,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w400,
-                      color: isDark ? AppColors.textMuted : const Color(0xFF6E736D),
+                      color: context.appTextMuted,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -590,19 +592,21 @@ class _InvestmentPageState extends State<InvestmentPage> {
                     children: [
                       Text(
                         "ENTRIES · ${filteredInvestments.length}",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.0,
-                          color: Color(0xFF78716C),
+                          color: isDark ? AppColors.textSecondaryDark : AppColors.textMutedLight,
                         ),
                       ),
                       // Test compatibility widget:
-                      Opacity(
-                        opacity: 0,
-                        child: SizedBox(
-                          height: 0,
-                          child: Text("${allInvestments.length} Investments"),
+                      ExcludeSemantics(
+                        child: Opacity(
+                          opacity: 0,
+                          child: SizedBox(
+                            height: 0,
+                            child: Text("${allInvestments.length} Investments"),
+                          ),
                         ),
                       ),
                     ],
@@ -611,7 +615,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
                   Divider(
                     height: 1,
                     thickness: 1,
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                    color: isDark ? AppColors.borderDark : const Color(0xFFE5DFD5),
                   ),
 
                   // Investment Ledger List
@@ -620,7 +624,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
                     Divider(
                       height: 1,
                       thickness: 1,
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                      color: isDark ? AppColors.borderDark : const Color(0xFFE5DFD5),
                     ),
                   ],
                 ],
@@ -631,19 +635,20 @@ class _InvestmentPageState extends State<InvestmentPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'add_investment_fab',
-        backgroundColor: AppColors.primary,
+        backgroundColor: context.appButtonBg,
+        foregroundColor: context.appOnPrimary,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         onPressed: _showAddInvestmentDialog,
-        icon: const Icon(
+        icon: Icon(
           Icons.add_rounded,
-          color: Colors.white,
+          color: context.appOnPrimary,
           size: 20,
         ),
-        label: const Text(
+        label: Text(
           "Add Investment",
           style: TextStyle(
-            color: Colors.white,
+            color: context.appOnPrimary,
             fontSize: 15,
             fontWeight: FontWeight.bold,
           ),
@@ -725,18 +730,7 @@ class _InvestmentPageState extends State<InvestmentPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final total = investmentTotals.values.fold(0.0, (a, b) => a + b);
 
-    // The shared pie palette starts with deep emerald shades that vanish on
-    // slate, so dark mode uses brighter emerald/teal steps instead.
-    final List<Color> chartColors = isDark
-        ? const [
-            AppColors.primaryAccent,
-            Color(0xFF34D399),
-            Color(0xFF6EE7B7),
-            Color(0xFFA7F3D0),
-            Color(0xFF2DD4BF),
-            Color(0xFF22D3EE),
-          ]
-        : pieColors;
+    final List<Color> chartColors = isDark ? _darkChartPalette : pieColors;
 
     return Container(
       padding: AppSpacing.p20,

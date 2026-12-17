@@ -32,12 +32,16 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+  final FocusNode _passwordFocusNode = FocusNode();
   bool _isLoading = false;
+  String? _emailError;
+  String? _passwordError;
 
   @override
   void dispose() {
     emailController.dispose();
     passwordController.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -81,164 +85,174 @@ class _LoginPageState extends State<LoginPage> {
                     child: IntrinsicHeight(
                       child: Padding(
                         padding: AppSpacing.p24,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            if (Navigator.of(context).canPop())
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: IconButton(
-                                  icon: Icon(
-                                    Icons.arrow_back_rounded,
-                                    color: isDark
-                                        ? AppColors.textPrimaryDark
-                                        : AppColors.textPrimary,
-                                  ),
-                                  onPressed: () => Navigator.of(context).pop(),
-                                  tooltip: 'Back',
+                        child: AutofillGroup(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const SizedBox(height: 36),
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? AppColors.darkSurface
+                                      : AppColors.lightSurface,
+                                  borderRadius: AppRadius.dialog,
+                                  boxShadow: isDark
+                                      ? null
+                                      : AppShadows.cardShadowList,
+                                ),
+                                child: Icon(
+                                  Icons.account_balance_wallet_rounded,
+                                  color: context.appPrimary,
+                                  size: 80,
                                 ),
                               ),
-                            Container(
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.darkSurface
-                                    : AppColors.lightSurface,
-                                borderRadius: AppRadius.dialog,
-                                boxShadow: isDark
-                                    ? null
-                                    : AppShadows.cardShadowList,
+                              const SizedBox(height: AppSpacing.xLarge),
+                              Text(
+                                "Welcome Back",
+                                style: AppTextTheme.displayLargeFor(context),
                               ),
-                              child: Icon(
-                                Icons.attach_money,
-                                color: isDark
-                                    ? AppColors.primaryAccent
-                                    : AppColors.primary,
-                                size: 90,
+                              const SizedBox(height: 6),
+                              Text(
+                                "Login to continue",
+                                style: AppTextTheme.bodyMediumFor(context),
                               ),
-                            ),
-                            const SizedBox(height: AppSpacing.xLarge),
-                            Text(
-                              "Welcome Back",
-                              style: AppTextTheme.displayLargeFor(context),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              "Login to continue",
-                              style: AppTextTheme.bodyMediumFor(context),
-                            ),
-                            const SizedBox(height: AppSpacing.xxLarge),
-                            CustomTextfield(
-                              textEditingController: emailController,
-                              hintText: 'Email',
-                              icon: Icons.email_outlined,
-                              isPassword: false,
-                            ),
-                            const SizedBox(height: AppSpacing.medium),
-                            CustomTextfield(
-                              textEditingController: passwordController,
-                              hintText: "Password",
-                              icon: Icons.lock_outline,
-                              isPassword: true,
-                            ),
-                            const SizedBox(height: AppSpacing.xSmall),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (context) => const ForgotPasswordPage(),
-                                    ),
-                                  );
+                              const SizedBox(height: AppSpacing.xxLarge),
+                              CustomTextfield(
+                                textEditingController: emailController,
+                                hintText: 'Email',
+                                icon: Icons.email_outlined,
+                                isPassword: false,
+                                errorText: _emailError,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [AutofillHints.email],
+                                onChanged: (_) {
+                                  if (_emailError != null) {
+                                    setState(() => _emailError = null);
+                                  }
                                 },
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(50, 30),
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  "Forgot Password?",
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.primaryAccent
-                                        : AppColors.primary,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                                onSubmitted: (_) =>
+                                    _passwordFocusNode.requestFocus(),
                               ),
-                            ),
-                            const SizedBox(height: AppSpacing.xLarge),
-                            SizedBox(
-                              width: double.infinity,
-                              height: AppDimensions.buttonHeight52,
-                              child: ElevatedButton(
-                                onPressed: _isLoading
-                                    ? null
-                                    : () async {
-                                        await userAuthenticated();
-                                      },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
-                                  foregroundColor: AppColors.textWhite,
-                                  elevation: 2,
-                                  shadowColor: AppColors.shadowPrimary,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: AppRadius.medium,
-                                  ),
-                                ),
-                                child: _isLoading
-                                    ? const AppButtonLoading()
-                                    : const Text(
-                                        "Login",
-                                        style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.5,
-                                        ),
-                                      ),
+                              const SizedBox(height: AppSpacing.medium),
+                              CustomTextfield(
+                                textEditingController: passwordController,
+                                focusNode: _passwordFocusNode,
+                                hintText: "Password",
+                                icon: Icons.lock_outline,
+                                isPassword: true,
+                                errorText: _passwordError,
+                                textInputAction: TextInputAction.done,
+                                autofillHints: const [AutofillHints.password],
+                                onChanged: (_) {
+                                  if (_passwordError != null) {
+                                    setState(() => _passwordError = null);
+                                  }
+                                },
+                                onSubmitted: (_) {
+                                  if (!_isLoading) userAuthenticated();
+                                },
                               ),
-                            ),
-                            const SizedBox(height: 28),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  "Don't have an account? ",
-                                  style: AppTextTheme.bodyMediumFor(context),
-                                ),
-                                InkWell(
-                                  onTap: () {
-                                    Navigator.of(context).pushReplacement(
+                              const SizedBox(height: AppSpacing.xSmall),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () {
+                                    Navigator.of(context).push(
                                       MaterialPageRoute(
-                                        builder: (context) => const RegisterPage(),
+                                        builder: (context) =>
+                                            const ForgotPasswordPage(),
                                       ),
                                     );
                                   },
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
+                                  style: TextButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                      horizontal: 2,
-                                    ),
-                                    child: Text(
-                                      "Create one",
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? AppColors.primaryAccent
-                                            : AppColors.primary,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                        horizontal: 8, vertical: 10),
+                                    minimumSize: const Size(48, 44),
+                                  ),
+                                  child: Text(
+                                    "Forgot Password?",
+                                    style: TextStyle(
+                                      color: context.appPrimary,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
-                          ],
+                              ),
+                              const SizedBox(height: AppSpacing.large),
+                              SizedBox(
+                                width: double.infinity,
+                                height: AppDimensions.buttonHeight52,
+                                child: ElevatedButton(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () async {
+                                          await userAuthenticated();
+                                        },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: context.appButtonBg,
+                                    disabledBackgroundColor: context.appButtonBg
+                                        .withValues(alpha: 0.6),
+                                    foregroundColor: context.appOnPrimary,
+                                    elevation: 2,
+                                    shadowColor: AppColors.shadowPrimary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.medium,
+                                    ),
+                                  ),
+                                  child: _isLoading
+                                      ? AppButtonLoading(
+                                          color: context.appOnPrimary)
+                                      : const Text(
+                                          "Login",
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w600,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    "Don't have an account? ",
+                                    style: AppTextTheme.bodyMediumFor(context),
+                                  ),
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.of(context).pushReplacement(
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const RegisterPage(),
+                                        ),
+                                      );
+                                    },
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                        horizontal: 6,
+                                      ),
+                                      child: Text(
+                                        "Create one",
+                                        style: TextStyle(
+                                          color: context.appPrimary,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -246,6 +260,21 @@ class _LoginPageState extends State<LoginPage> {
                 );
               },
             ),
+            if (Navigator.of(context).canPop())
+              Positioned(
+                top: 8,
+                left: 8,
+                child: IconButton(
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    color: isDark
+                        ? AppColors.textPrimaryDark
+                        : AppColors.textPrimary,
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                  tooltip: 'Back',
+                ),
+              ),
           ],
         ),
       ),
@@ -257,35 +286,27 @@ class _LoginPageState extends State<LoginPage> {
     final password = passwordController.text.trim();
 
     final emailRegex = RegExp(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$");
+    String? nextEmailErr;
+    String? nextPassErr;
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Email cannot be empty"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
+      nextEmailErr = "Email cannot be empty";
+    } else if (!emailRegex.hasMatch(email)) {
+      nextEmailErr = "Please enter a valid email address (e.g. user@example.com)";
     }
-
-    if (!emailRegex.hasMatch(email)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please enter a valid email address (e.g. user@example.com)"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
-    }
-
     if (password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Password cannot be empty"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
+      nextPassErr = "Password cannot be empty";
+    }
+    if (nextEmailErr != null || nextPassErr != null) {
+      setState(() {
+        _emailError = nextEmailErr;
+        _passwordError = nextPassErr;
+      });
       return;
     }
+    setState(() {
+      _emailError = null;
+      _passwordError = null;
+    });
 
     setState(() {
       _isLoading = true;
@@ -411,8 +432,8 @@ class _LoginPageState extends State<LoginPage> {
       debugPrint("Login unexpected exception: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Unexpected error: $e"),
+        const SnackBar(
+          content: Text("Unable to log in right now. Please try again."),
           backgroundColor: AppColors.expense,
         ),
       );

@@ -264,8 +264,10 @@ void main() {
       expect(find.text('Book Details'), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
 
-      // Tap Delete
+      // Tap Delete and confirm
       await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete Forever'));
       for (int i = 0; i < 8; i++) {
         await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
         await tester.pump(const Duration(milliseconds: 50));

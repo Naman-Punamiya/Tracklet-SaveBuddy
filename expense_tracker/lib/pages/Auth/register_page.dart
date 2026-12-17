@@ -32,7 +32,14 @@ class _RegisterPageState extends State<RegisterPage> {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController = TextEditingController();
+  final FocusNode _emailFocusNode = FocusNode();
+  final FocusNode _passwordFocusNode = FocusNode();
+  final FocusNode _confirmPasswordFocusNode = FocusNode();
   bool _isLoading = false;
+  String? _nameError;
+  String? _emailError;
+  String? _passwordError;
+  String? _confirmPasswordError;
 
   @override
   void dispose() {
@@ -40,6 +47,9 @@ class _RegisterPageState extends State<RegisterPage> {
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
+    _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
+    _confirmPasswordFocusNode.dispose();
     super.dispose();
   }
 
@@ -83,146 +93,192 @@ class _RegisterPageState extends State<RegisterPage> {
                     child: IntrinsicHeight(
                       child: Padding(
                         padding: AppSpacing.p24,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            if (Navigator.of(context).canPop())
+                        child: AutofillGroup(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? AppColors.darkSurface
+                                      : AppColors.lightSurface,
+                                  borderRadius: AppRadius.dialog,
+                                  boxShadow: isDark
+                                      ? null
+                                      : AppShadows.cardShadowList,
+                                ),
+                                child: Icon(
+                                  Icons.account_balance_wallet_rounded,
+                                  color: context.appPrimary,
+                                  size: 56,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.small),
+                              Text(
+                                "Create Account",
+                                style: AppTextTheme.displayLargeFor(context),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                "Let's get you started",
+                                style: AppTextTheme.bodyMediumFor(context),
+                              ),
+                              const SizedBox(height: AppSpacing.medium),
+                              CustomTextfield(
+                                textEditingController: fullNameController,
+                                hintText: "Full Name",
+                                icon: Icons.person_outline,
+                                isPassword: false,
+                                errorText: _nameError,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [AutofillHints.name],
+                                onChanged: (_) {
+                                  if (_nameError != null) {
+                                    setState(() => _nameError = null);
+                                  }
+                                },
+                                onSubmitted: (_) =>
+                                    _emailFocusNode.requestFocus(),
+                              ),
+                              const SizedBox(height: 12),
+                              CustomTextfield(
+                                textEditingController: emailController,
+                                focusNode: _emailFocusNode,
+                                hintText: "Email",
+                                icon: Icons.email_outlined,
+                                isPassword: false,
+                                errorText: _emailError,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [AutofillHints.email],
+                                onChanged: (_) {
+                                  if (_emailError != null) {
+                                    setState(() => _emailError = null);
+                                  }
+                                },
+                                onSubmitted: (_) =>
+                                    _passwordFocusNode.requestFocus(),
+                              ),
+                              const SizedBox(height: 12),
+                              CustomTextfield(
+                                textEditingController: passwordController,
+                                focusNode: _passwordFocusNode,
+                                hintText: "Password",
+                                icon: Icons.lock_outline,
+                                isPassword: true,
+                                errorText: _passwordError,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [
+                                  AutofillHints.newPassword
+                                ],
+                                onChanged: (_) {
+                                  if (_passwordError != null) {
+                                    setState(() => _passwordError = null);
+                                  }
+                                },
+                                onSubmitted: (_) =>
+                                    _confirmPasswordFocusNode.requestFocus(),
+                              ),
+                              const SizedBox(height: 12),
+                              CustomTextfield(
+                                textEditingController: confirmPasswordController,
+                                focusNode: _confirmPasswordFocusNode,
+                                hintText: "Confirm Password",
+                                icon: Icons.lock_outline,
+                                isPassword: true,
+                                errorText: _confirmPasswordError,
+                                textInputAction: TextInputAction.done,
+                                autofillHints: const [
+                                  AutofillHints.newPassword
+                                ],
+                                onChanged: (_) {
+                                  if (_confirmPasswordError != null) {
+                                    setState(() => _confirmPasswordError = null);
+                                  }
+                                },
+                                onSubmitted: (_) {
+                                  if (!_isLoading) userAuthenticated();
+                                },
+                              ),
+                              const SizedBox(height: 6),
                               Align(
                                 alignment: Alignment.centerLeft,
-                                child: IconButton(
-                                  icon: Icon(
-                                    Icons.arrow_back_rounded,
-                                    color: isDark
-                                        ? AppColors.textPrimaryDark
-                                        : AppColors.textPrimary,
-                                  ),
-                                  onPressed: () => Navigator.of(context).pop(),
-                                  tooltip: 'Back',
+                                child: Text(
+                                  "Use at least 6 characters for your password.",
+                                  style: AppTextTheme.bodySmallFor(context),
                                 ),
                               ),
-                            Container(
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.darkSurface
-                                    : AppColors.lightSurface,
-                                borderRadius: AppRadius.dialog,
-                                boxShadow: isDark
-                                    ? null
-                                    : AppShadows.cardShadowList,
-                              ),
-                              child: Icon(
-                                Icons.attach_money,
-                                color: isDark
-                                    ? AppColors.primaryAccent
-                                    : AppColors.primary,
-                                size: 90,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.large),
-                            Text(
-                              "Create Account",
-                              style: AppTextTheme.displayLargeFor(context),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              "Let's get you started",
-                              style: AppTextTheme.bodyMediumFor(context),
-                            ),
-                            const SizedBox(height: 28),
-                            CustomTextfield(
-                              textEditingController: fullNameController,
-                              hintText: "Full Name",
-                              icon: Icons.person_outline,
-                              isPassword: false,
-                            ),
-                            const SizedBox(height: AppSpacing.medium),
-                            CustomTextfield(
-                              textEditingController: emailController,
-                              hintText: "Email",
-                              icon: Icons.email_outlined,
-                              isPassword: false,
-                            ),
-                            const SizedBox(height: AppSpacing.medium),
-                            CustomTextfield(
-                              textEditingController: passwordController,
-                              hintText: "Password",
-                              icon: Icons.lock_outline,
-                              isPassword: true,
-                            ),
-                            const SizedBox(height: AppSpacing.medium),
-                            CustomTextfield(
-                              textEditingController: confirmPasswordController,
-                              hintText: "Confirm Password",
-                              icon: Icons.lock_outline,
-                              isPassword: true,
-                            ),
-                            const SizedBox(height: 28),
-                            SizedBox(
-                              width: double.infinity,
-                              height: AppDimensions.buttonHeight52,
-                              child: ElevatedButton(
-                                onPressed: _isLoading ? null : userAuthenticated,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
-                                  foregroundColor: AppColors.textWhite,
-                                  elevation: 2,
-                                  shadowColor: AppColors.shadowPrimary,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: AppRadius.medium,
+                              const SizedBox(height: AppSpacing.medium),
+                              SizedBox(
+                                width: double.infinity,
+                                height: AppDimensions.buttonHeight52,
+                                child: ElevatedButton(
+                                  onPressed:
+                                      _isLoading ? null : userAuthenticated,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: context.appButtonBg,
+                                    disabledBackgroundColor: context.appButtonBg
+                                        .withValues(alpha: 0.6),
+                                    foregroundColor: context.appOnPrimary,
+                                    elevation: 2,
+                                    shadowColor: AppColors.shadowPrimary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.medium,
+                                    ),
                                   ),
+                                  child: _isLoading
+                                      ? AppButtonLoading(
+                                          color: context.appOnPrimary)
+                                      : const Text(
+                                          "Register",
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w600,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
                                 ),
-                                child: _isLoading
-                                    ? const AppButtonLoading()
-                                    : const Text(
-                                        "Register",
+                              ),
+                              const SizedBox(height: AppSpacing.large),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    "Already have an account? ",
+                                    style: AppTextTheme.bodyMediumFor(context),
+                                  ),
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.of(context).pushReplacement(
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const LoginPage(),
+                                        ),
+                                      );
+                                    },
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                        horizontal: 6,
+                                      ),
+                                      child: Text(
+                                        "Sign in",
                                         style: TextStyle(
-                                          fontSize: 17,
+                                          color: context.appPrimary,
+                                          fontSize: 15,
                                           fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.5,
                                         ),
                                       ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xLarge),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  "Already have an account? ",
-                                  style: AppTextTheme.bodyMediumFor(context),
-                                ),
-                                InkWell(
-                                  onTap: () {
-                                    Navigator.of(context).pushReplacement(
-                                      MaterialPageRoute(
-                                        builder: (context) => const LoginPage(),
-                                      ),
-                                    );
-                                  },
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                      horizontal: 2,
-                                    ),
-                                    child: Text(
-                                      "Sign in",
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? AppColors.primaryAccent
-                                            : AppColors.primary,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -230,6 +286,21 @@ class _RegisterPageState extends State<RegisterPage> {
                 );
               },
             ),
+            if (Navigator.of(context).canPop())
+              Positioned(
+                top: 8,
+                left: 8,
+                child: IconButton(
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    color: isDark
+                        ? AppColors.textPrimaryDark
+                        : AppColors.textPrimary,
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                  tooltip: 'Back',
+                ),
+              ),
           ],
         ),
       ),
@@ -242,66 +313,48 @@ class _RegisterPageState extends State<RegisterPage> {
     final password = passwordController.text.trim();
     final confirmPassword = confirmPasswordController.text.trim();
 
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please enter your full name"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
-    }
-
     final emailRegex = RegExp(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$");
+    String? nextNameErr;
+    String? nextEmailErr;
+    String? nextPassErr;
+    String? nextConfirmErr;
+
+    if (name.isEmpty) {
+      nextNameErr = "Please enter your full name";
+    }
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please enter your email address"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
+      nextEmailErr = "Please enter your email address";
+    } else if (!emailRegex.hasMatch(email)) {
+      nextEmailErr = "Please enter a valid email address (e.g. user@example.com)";
     }
-
-    if (!emailRegex.hasMatch(email)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please enter a valid email address (e.g. user@example.com)"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
-    }
-
     if (password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please enter a password"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
+      nextPassErr = "Please enter a password";
+    } else if (password.length < 6) {
+      nextPassErr = "Password must be at least 6 characters long";
     }
-
-    if (password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Password must be at least 6 characters long"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
-    }
-
     if (password != confirmPassword) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Passwords do not match"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
+      nextConfirmErr = "Passwords do not match";
+    }
+
+    if (nextNameErr != null ||
+        nextEmailErr != null ||
+        nextPassErr != null ||
+        nextConfirmErr != null) {
+      setState(() {
+        _nameError = nextNameErr;
+        _emailError = nextEmailErr;
+        _passwordError = nextPassErr;
+        _confirmPasswordError = nextConfirmErr;
+      });
       return;
     }
+
+    setState(() {
+      _nameError = null;
+      _emailError = null;
+      _passwordError = null;
+      _confirmPasswordError = null;
+    });
 
     setState(() {
       _isLoading = true;
@@ -419,8 +472,8 @@ class _RegisterPageState extends State<RegisterPage> {
       debugPrint("Register unexpected exception: $e");
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Unexpected error: $e"),
+        const SnackBar(
+          content: Text("Unable to complete registration right now. Please try again."),
           backgroundColor: AppColors.expense,
         ),
       );

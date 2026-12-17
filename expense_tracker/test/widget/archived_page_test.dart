@@ -95,6 +95,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete Forever'));
       for (int i = 0; i < 10; i++) {
         await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
         await tester.pump(const Duration(milliseconds: 50));

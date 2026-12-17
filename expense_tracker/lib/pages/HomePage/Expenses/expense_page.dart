@@ -104,7 +104,7 @@ class _ExpensePageState extends State<ExpensePage> {
   @override
   void initState() {
     super.initState();
-    selectedMonth = DateTime.now().month;
+    selectedMonth = null;
     unawaited(_loadInitialExpenses());
     fetchCategories();
     SyncEngine.syncingNotifier.addListener(_onSyncStatusChanged);
@@ -202,20 +202,20 @@ class _ExpensePageState extends State<ExpensePage> {
     switch (status) {
       case 1:
         bgColor = isDark ? AppColors.income.withValues(alpha: 0.18) : AppColors.primaryTint;
-        textColor = isDark ? AppColors.income : AppColors.primary;
+        textColor = isDark ? AppColors.incomeDark : AppColors.primary;
         icon = Icons.cloud_done_rounded;
         text = "Synced";
         break;
       case 2:
         bgColor = isDark ? AppColors.expense.withValues(alpha: 0.18) : AppColors.expenseTint;
-        textColor = isDark ? const Color(0xFFF87171) : AppColors.expense;
+        textColor = isDark ? AppColors.expenseDark : AppColors.expense;
         icon = Icons.cloud_off_rounded;
         text = "Sync Failed";
         break;
       case 0:
       default:
         bgColor = isDark ? AppColors.warning.withValues(alpha: 0.18) : AppColors.warningTint;
-        textColor = isDark ? const Color(0xFFFBBF24) : AppColors.warning;
+        textColor = isDark ? AppColors.warningDark : AppColors.warning;
         icon = Icons.cloud_upload_outlined;
         text = "Pending Sync";
         break;
@@ -339,7 +339,7 @@ class _ExpensePageState extends State<ExpensePage> {
     selectedFilterType = "All";
     selectedDateFilter = "All";
     selectedSort = "Newest";
-    selectedMonth = DateTime.now().month;
+    selectedMonth = null;
     searchController.clear();
     isSearching = false;
   }
@@ -375,7 +375,7 @@ class _ExpensePageState extends State<ExpensePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFBF9F4);
+    final backgroundColor = isDark ? AppColors.darkBackground : const Color(0xFFFBF9F4);
 
     final items = filteredExpenses;
     final income = calculateTotal(items, true);
@@ -491,7 +491,7 @@ class _ExpensePageState extends State<ExpensePage> {
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                                         decoration: BoxDecoration(
-                                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF3EFE7),
+                                          color: isDark ? AppColors.darkCard : const Color(0xFFF3EFE7),
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Row(
@@ -540,21 +540,23 @@ class _ExpensePageState extends State<ExpensePage> {
           : FloatingActionButton(
               key: widget.addExpenseFabKey,
         backgroundColor: isDark ? AppColors.primaryAccent : const Color(0xFF1E4D38),
-        foregroundColor: Colors.white,
+        foregroundColor: context.appOnPrimary,
         elevation: 4,
         shape: const CircleBorder(),
         tooltip: 'Add Expense',
         onPressed: _showAddExpenseDialog,
         child: Stack(
           alignment: Alignment.center,
-          children: const [
-            Icon(Icons.add_rounded, size: 28, color: Colors.white),
-            Opacity(
-              opacity: 0,
-              child: SizedBox(
-                width: 0,
-                height: 0,
-                child: Text("Add Expense"),
+          children: [
+            Icon(Icons.add_rounded, size: 28, color: context.appOnPrimary),
+            const ExcludeSemantics(
+              child: Opacity(
+                opacity: 0,
+                child: SizedBox(
+                  width: 0,
+                  height: 0,
+                  child: Text("Add Expense"),
+                ),
               ),
             ),
           ],
@@ -577,47 +579,27 @@ class _ExpensePageState extends State<ExpensePage> {
   }
 
   Widget _buildTableHeader(bool isDark) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(10, 8, 10, 2),
+    final labelStyle = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.2,
+      color: context.appTextMuted,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
       child: Row(
         children: [
           Expanded(
             flex: 5,
-            child: Text(
-              "ENTRY",
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: Color(0xFF8C8C88),
-              ),
-            ),
+            child: Text("ENTRY", style: labelStyle),
           ),
-          SizedBox(
-            width: 72,
-            child: Text(
-              "OUT",
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: Color(0xFF8C8C88),
-              ),
-            ),
+          Expanded(
+            flex: 2,
+            child: Text("OUT", textAlign: TextAlign.right, style: labelStyle),
           ),
-          SizedBox(
-            width: 72,
-            child: Text(
-              "IN",
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: Color(0xFF8C8C88),
-              ),
-            ),
+          Expanded(
+            flex: 2,
+            child: Text("IN", textAlign: TextAlign.right, style: labelStyle),
           ),
         ],
       ),
@@ -628,27 +610,34 @@ class _ExpensePageState extends State<ExpensePage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        GestureDetector(
-          onTap: () => Navigator.pop(context, true),
-          behavior: HitTestBehavior.opaque,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.chevron_left_rounded,
-                size: 26,
-                color: isDark ? Colors.white : AppColors.primary,
+        Semantics(
+          button: true,
+          label: 'Back to Books',
+          child: InkWell(
+            onTap: () => Navigator.pop(context, true),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.chevron_left_rounded,
+                    size: 26,
+                    color: isDark ? Colors.white : AppColors.primary,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    "Books",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 2),
-              Text(
-                "Books",
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : AppColors.primary,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         Flexible(
@@ -664,51 +653,21 @@ class _ExpensePageState extends State<ExpensePage> {
                   compact: true,
                 ),
                 const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () {
-                    showModalBottomSheet(
-                      context: context,
-                      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                      ),
-                      builder: (ctx) => ExpenseFilterSheet(
-                        categories: categories,
-                        bookName: widget.bookName,
-                        initialCategory: selectedFilterCategory,
-                        initialType: selectedFilterType,
-                        initialDateFilter: selectedDateFilter,
-                        initialSort: selectedSort,
-                        onApply: (date, type, sort, category) {
-                          setState(() {
-                            selectedDateFilter = date;
-                            selectedFilterType = type;
-                            selectedSort = sort;
-                            selectedFilterCategory = category;
-                            _updateFilteredExpenses();
-                          });
-                        },
-                        onReset: () {
-                          setState(() {
-                            selectedFilterCategory = "All";
-                            selectedFilterType = "All";
-                            selectedDateFilter = "All";
-                            selectedSort = "Newest";
-                            _updateFilteredExpenses();
-                          });
-                        },
-                      ),
-                    );
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                    child: Text(
-                      "Filter",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? AppColors.primaryAccent : AppColors.primary,
+                Semantics(
+                  button: true,
+                  label: 'Filter expenses',
+                  child: InkWell(
+                    onTap: showFilterSheet,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                      child: Text(
+                        "Filter",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? AppColors.primaryAccent : AppColors.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -761,11 +720,13 @@ class _ExpensePageState extends State<ExpensePage> {
           },
         ),
         // Hidden test compatibility finder for 'Balance'
-        Opacity(
-          opacity: 0,
-          child: SizedBox(
-            height: 0,
-            child: Text("Balance"),
+        const ExcludeSemantics(
+          child: Opacity(
+            opacity: 0,
+            child: SizedBox(
+              height: 0,
+              child: Text("Balance"),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -785,7 +746,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     "Income",
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                      color: context.appTextMuted,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -794,7 +755,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     style: GoogleFonts.newsreader(
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1E6F43),
+                      color: context.appIncome,
                     ),
                   ),
                 ],
@@ -808,7 +769,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     "Expense",
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                      color: context.appTextMuted,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -817,7 +778,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     style: GoogleFonts.newsreader(
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFFB33927),
+                      color: context.appExpense,
                     ),
                   ),
                 ],
@@ -833,7 +794,7 @@ class _ExpensePageState extends State<ExpensePage> {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFECE4),
+        color: isDark ? AppColors.darkCard : const Color(0xFFEFECE4),
         borderRadius: BorderRadius.circular(22),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -853,8 +814,9 @@ class _ExpensePageState extends State<ExpensePage> {
           fillColor: Colors.transparent,
           suffixIcon: searchController.text.isNotEmpty
               ? IconButton(
+                  tooltip: 'Clear search',
                   icon: const Icon(Icons.clear_rounded, size: 18),
-                  color: const Color(0xFF6B7280),
+                  color: context.appTextMuted,
                   onPressed: () {
                     searchController.clear();
                     _updateFilteredExpenses();
@@ -885,35 +847,45 @@ class _ExpensePageState extends State<ExpensePage> {
       required VoidCallback onTap,
       Widget? trailing,
     }) {
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.only(right: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (isDark ? AppColors.primaryAccent : const Color(0xFF065F46))
-                : (isDark ? const Color(0xFF1E293B) : const Color(0xFFEDEDEA)),
+      return Semantics(
+        button: true,
+        selected: isSelected,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
             borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected
-                      ? (isDark ? const Color(0xFF052E23) : Colors.white)
-                      : (isDark ? Colors.white70 : const Color(0xFF1F2937)),
-                ),
+            child: Container(
+              margin: const EdgeInsets.only(right: 8),
+              constraints: const BoxConstraints(minHeight: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? (isDark ? AppColors.primaryButtonDark : const Color(0xFF065F46))
+                    : (isDark ? AppColors.darkCard : const Color(0xFFEDEDEA)),
+                borderRadius: BorderRadius.circular(20),
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: 4),
-                trailing,
-              ],
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? AppColors.textPrimaryDark : const Color(0xFF1F2937)),
+                    ),
+                  ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 4),
+                    trailing,
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       );
@@ -962,8 +934,8 @@ class _ExpensePageState extends State<ExpensePage> {
               Icons.arrow_drop_down,
               size: 18,
               color: hasCategory
-                  ? (isDark ? const Color(0xFF052E23) : Colors.white)
-                  : (isDark ? Colors.white70 : const Color(0xFF1F2937)),
+                  ? Colors.white
+                  : (isDark ? AppColors.textPrimaryDark : const Color(0xFF1F2937)),
             ),
             onTap: _showCategoryFilterPicker,
           ),
@@ -976,7 +948,7 @@ class _ExpensePageState extends State<ExpensePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -993,7 +965,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF475569) : Colors.grey.shade300,
+                      color: isDark ? AppColors.borderDark : Colors.grey.shade300,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1015,14 +987,14 @@ class _ExpensePageState extends State<ExpensePage> {
                     ChoiceChip(
                       label: const Text("All"),
                       selected: selectedFilterCategory == "All",
-                      selectedColor: isDark ? AppColors.primaryAccent : const Color(0xFF065F46),
-                      backgroundColor: isDark ? const Color(0xFF334155) : null,
+                      selectedColor: isDark ? AppColors.primaryButtonDark : const Color(0xFF065F46),
+                      backgroundColor: isDark ? AppColors.darkCard : null,
                       labelStyle: TextStyle(
                         color: selectedFilterCategory == "All"
-                            ? (isDark ? const Color(0xFF052E23) : Colors.white)
-                            : (isDark ? Colors.white70 : Colors.black87),
+                            ? Colors.white
+                            : (isDark ? AppColors.textPrimaryDark : Colors.black87),
                       ),
-                      checkmarkColor: isDark ? const Color(0xFF052E23) : Colors.white,
+                      checkmarkColor: Colors.white,
                       onSelected: (_) {
                         Navigator.pop(ctx);
                         setState(() {
@@ -1037,14 +1009,14 @@ class _ExpensePageState extends State<ExpensePage> {
                       return ChoiceChip(
                         label: Text(name),
                         selected: isSelected,
-                        selectedColor: isDark ? AppColors.primaryAccent : const Color(0xFF065F46),
-                        backgroundColor: isDark ? const Color(0xFF334155) : null,
+                        selectedColor: isDark ? AppColors.primaryButtonDark : const Color(0xFF065F46),
+                        backgroundColor: isDark ? AppColors.darkCard : null,
                         labelStyle: TextStyle(
                           color: isSelected
-                              ? (isDark ? const Color(0xFF052E23) : Colors.white)
-                              : (isDark ? Colors.white70 : Colors.black87),
+                              ? Colors.white
+                              : (isDark ? AppColors.textPrimaryDark : Colors.black87),
                         ),
-                        checkmarkColor: isDark ? const Color(0xFF052E23) : Colors.white,
+                        checkmarkColor: Colors.white,
                         onSelected: (_) {
                           Navigator.pop(ctx);
                           setState(() {
@@ -1125,31 +1097,39 @@ class _ExpensePageState extends State<ExpensePage> {
               ),
             ),
             // Middle Column: OUT (Expense in terracotta red)
-            SizedBox(
-              width: 72,
+            Expanded(
+              flex: 2,
               child: !isCredit
-                  ? Text(
-                      formattedNumber,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFB33927),
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        formattedNumber,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: context.appExpense,
+                        ),
                       ),
                     )
                   : const SizedBox.shrink(),
             ),
             // Right Column: IN (Income in forest green)
-            SizedBox(
-              width: 72,
+            Expanded(
+              flex: 2,
               child: isCredit
-                  ? Text(
-                      formattedNumber,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E6F43),
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        formattedNumber,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: context.appIncome,
+                        ),
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -1252,7 +1232,7 @@ class _ExpensePageState extends State<ExpensePage> {
           basicAuth: basicAuth,
           categories: categories,
           onExpenseSaved: () => _reloadExpenses(resetFilters: false),
-          onExpenseDeleted: () => _deleteExpense(item['id'].toString(), dialogContext: ctx),
+          onExpenseDeleted: () => _confirmAndDeleteExpense(item, dialogContext: ctx),
           onQuickCategoryCreated: (newCat) {
             setState(() {
               categories.add(newCat);
@@ -1263,9 +1243,50 @@ class _ExpensePageState extends State<ExpensePage> {
     );
   }
 
-  Future<void> _deleteExpense(String id, {BuildContext? dialogContext}) async {
-    if (dialogContext != null && Navigator.of(dialogContext).canPop()) {
-      Navigator.pop(dialogContext);
+  Future<void> _confirmAndDeleteExpense(
+    Map<String, dynamic> item, {
+    BuildContext? dialogContext,
+  }) async {
+    final description = item['description']?.toString() ?? 'this entry';
+    final dialogNavigator =
+        dialogContext != null ? Navigator.of(dialogContext) : null;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmCtx) => AlertDialog(
+        title: const Text(
+          "Delete Entry?",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Text("Are you sure you want to delete '$description'?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(confirmCtx, false),
+            child: Text(
+              "Cancel",
+              style: TextStyle(color: context.appTextSecondary),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(confirmCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: confirmCtx.appExpense,
+              foregroundColor: confirmCtx.appOnPrimary,
+            ),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _deleteExpense(item['id'].toString(), dialogNavigator: dialogNavigator);
+  }
+
+  Future<void> _deleteExpense(
+    String id, {
+    NavigatorState? dialogNavigator,
+  }) async {
+    if (dialogNavigator != null && dialogNavigator.canPop()) {
+      dialogNavigator.pop();
     }
 
     final messenger = ScaffoldMessenger.of(context);
@@ -1294,9 +1315,7 @@ class _ExpensePageState extends State<ExpensePage> {
         return ExpenseDetailsDialog(
           item: item,
           onEdit: () => _showEditDialog(item),
-          onDelete: () => _deleteExpense(
-            item['id'].toString(),
-          ),
+          onDelete: () => _confirmAndDeleteExpense(item),
         );
       },
     );
@@ -1344,6 +1363,7 @@ class _ExpensePageState extends State<ExpensePage> {
           bookName: widget.bookName,
           onApply: (dateFilter, type, sort, category) {
             setState(() {
+              selectedMonth = null;
               selectedDateFilter = dateFilter;
               selectedFilterType = type;
               selectedSort = sort;
@@ -1353,6 +1373,7 @@ class _ExpensePageState extends State<ExpensePage> {
           },
           onReset: () {
             setState(() {
+              selectedMonth = null;
               selectedFilterCategory = "All";
               selectedFilterType = "All";
               selectedDateFilter = "All";

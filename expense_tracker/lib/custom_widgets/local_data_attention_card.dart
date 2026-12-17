@@ -68,12 +68,12 @@ class LocalDataAttentionCard extends StatelessWidget {
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFFDF8EC);
+    final cardBg = isDark ? AppColors.darkCard : const Color(0xFFFDF8EC);
     final borderColor = isDark
-        ? AppColors.warning.withValues(alpha: 0.4)
+        ? AppColors.warningDark.withValues(alpha: 0.4)
         : const Color(0xFFE7D39F);
     final accent = isDark ? AppColors.primaryAccent : AppColors.primary;
-    final warnColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final warnColor = isDark ? AppColors.warningDark : const Color(0xFFB45309);
 
     return Container(
       width: double.infinity,
@@ -224,14 +224,14 @@ class LocalDataAttentionCard extends StatelessWidget {
                 Text(
                   "Income: ${CurrencyService.format(summary.totalIncome)}",
                   style: AppTextTheme.bodySmallFor(context).copyWith(
-                    color: AppColors.income,
+                    color: context.appIncome,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   "Expenses: ${CurrencyService.format(summary.totalExpenses)}",
                   style: AppTextTheme.bodySmallFor(context).copyWith(
-                    color: AppColors.expense,
+                    color: context.appExpense,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -262,9 +262,10 @@ class LocalDataAttentionCard extends StatelessWidget {
               ElevatedButton(
                 onPressed: isGuestBusy ? null : onPostponeGuest,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppRadius.small,
                   ),
@@ -276,9 +277,10 @@ class LocalDataAttentionCard extends StatelessWidget {
               OutlinedButton(
                 onPressed: isGuestBusy ? null : onResolveCrossAccountGuest,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.expense,
-                  side: const BorderSide(color: AppColors.expense),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  foregroundColor: context.appExpense,
+                  side: BorderSide(color: context.appExpense),
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppRadius.small,
                   ),
@@ -295,9 +297,10 @@ class LocalDataAttentionCard extends StatelessWidget {
               ElevatedButton(
                 onPressed: isGuestBusy ? null : onReviewAndMigrateGuest,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppRadius.small,
                   ),
@@ -310,6 +313,9 @@ class LocalDataAttentionCard extends StatelessWidget {
               ),
               TextButton(
                 onPressed: isGuestBusy ? null : onPostponeGuest,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 44),
+                ),
                 child: const Text("Not now"),
               ),
             ],
@@ -367,14 +373,14 @@ class LocalDataAttentionCard extends StatelessWidget {
                 Text(
                   "Income: ${CurrencyService.format(summary.totalIncome)}",
                   style: AppTextTheme.bodySmallFor(context).copyWith(
-                    color: AppColors.income,
+                    color: context.appIncome,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   "Expenses: ${CurrencyService.format(summary.totalExpenses)}",
                   style: AppTextTheme.bodySmallFor(context).copyWith(
-                    color: AppColors.expense,
+                    color: context.appExpense,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -406,7 +412,8 @@ class LocalDataAttentionCard extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: accent,
                 side: BorderSide(color: accent),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: const Size(48, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: AppRadius.small,
                 ),
@@ -416,9 +423,10 @@ class LocalDataAttentionCard extends StatelessWidget {
             ElevatedButton(
               onPressed: isLegacyBusy ? null : onClaimLegacy,
               style: ElevatedButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                backgroundColor: context.appButtonBg,
+                foregroundColor: context.appOnPrimary,
+                minimumSize: const Size(48, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: AppRadius.small,
                 ),
@@ -427,11 +435,17 @@ class LocalDataAttentionCard extends StatelessWidget {
             ),
             TextButton(
               onPressed: isLegacyBusy ? null : onDiscardLegacy,
-              style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+              style: TextButton.styleFrom(
+                foregroundColor: context.appExpense,
+                minimumSize: const Size(48, 44),
+              ),
               child: const Text("Discard"),
             ),
             TextButton(
               onPressed: isLegacyBusy ? null : onPostponeLegacy,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 44),
+              ),
               child: const Text("Postpone"),
             ),
           ],

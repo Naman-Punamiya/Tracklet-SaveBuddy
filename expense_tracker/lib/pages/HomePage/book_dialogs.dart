@@ -122,12 +122,8 @@ class BookDialogs {
                   await onAdd(trimmedName, subtitleController.text.trim());
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.primaryAccent
-                      : const Color(0xFF0A7A3E),
-                  foregroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF052E23)
-                      : Colors.white,
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 child: const Text("Add"),
@@ -210,12 +206,8 @@ class BookDialogs {
                   await onUpdate(id, trimmedName, subtitleController.text.trim());
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.primaryAccent
-                      : const Color(0xFF0A7A3E),
-                  foregroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF052E23)
-                      : Colors.white,
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 child: const Text("Save"),
@@ -278,26 +270,26 @@ class BookDialogs {
                       onPressed: () => Navigator.pop(confirmContext),
                       child: Text("Cancel", style: TextStyle(color: context.appTextSecondary)),
                     ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(confirmContext);
-                        onArchive();
-                      },
-                      child: const Text("Archive", style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.bold)),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(confirmContext);
-                        onDelete();
-                      },
-                      child: const Text("Delete", style: TextStyle(color: AppColors.expense, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              );
-            },
-            child: const Text("Delete / Archive", style: TextStyle(color: AppColors.expense, fontWeight: FontWeight.bold)),
-          ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(confirmContext);
+                          onArchive();
+                        },
+                        child: Text("Archive", style: TextStyle(color: context.appWarning, fontWeight: FontWeight.bold)),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(confirmContext);
+                          onDelete();
+                        },
+                        child: Text("Delete", style: TextStyle(color: context.appExpense, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                );
+              },
+              child: Text("Delete / Archive", style: TextStyle(color: context.appExpense, fontWeight: FontWeight.bold)),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text("Close", style: TextStyle(color: context.appTextSecondary)),

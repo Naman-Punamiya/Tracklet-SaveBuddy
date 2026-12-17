@@ -134,6 +134,7 @@ class _CategoryPageState extends State<CategoryPage> {
         backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
         surfaceTintColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
         leading: IconButton(
+          tooltip: 'Back',
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: isDark ? AppColors.textWhite : AppColors.textPrimary,
@@ -152,27 +153,18 @@ class _CategoryPageState extends State<CategoryPage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const Opacity(
-              opacity: 0,
-              child: SizedBox(
-                width: 0,
-                height: 0,
-                child: Text("Category Management"),
+            const ExcludeSemantics(
+              child: Opacity(
+                opacity: 0,
+                child: SizedBox(
+                  width: 0,
+                  height: 0,
+                  child: Text("Category Management"),
+                ),
               ),
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              Icons.more_vert_rounded,
-              color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-              size: 22,
-            ),
-            onPressed: () {},
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: FutureBuilder<List<dynamic>>(
         future: _iconsFuture,
@@ -184,8 +176,8 @@ class _CategoryPageState extends State<CategoryPage> {
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'Error: ${snapshot.error}',
-                style: AppTextTheme.bodyMedium,
+                'Unable to load categories. Please try again.',
+                style: AppTextTheme.bodyMediumFor(context),
               ),
             );
           }
@@ -246,6 +238,7 @@ class _CategoryPageState extends State<CategoryPage> {
                       ),
                       suffixIcon: searchController.text.isNotEmpty
                           ? IconButton(
+                              tooltip: 'Clear search',
                               icon: const Icon(Icons.clear_rounded, size: 18),
                               onPressed: () {
                                 searchController.clear();
@@ -340,9 +333,9 @@ class _CategoryPageState extends State<CategoryPage> {
                             onPressed: () {
                               _confirmDeleteCategory(item);
                             },
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline_rounded,
-                              color: AppColors.expense,
+                              color: context.appExpense,
                             ),
                           ),
                         ],
@@ -358,8 +351,8 @@ class _CategoryPageState extends State<CategoryPage> {
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'add_category_fab',
         elevation: 4,
-        backgroundColor: isDark ? AppColors.primaryAccent : AppColors.primary,
-        foregroundColor: isDark ? const Color(0xFF052E23) : AppColors.textWhite,
+        backgroundColor: isDark ? AppColors.primaryButtonDark : AppColors.primary,
+        foregroundColor: AppColors.textWhite,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.pill,
         ),

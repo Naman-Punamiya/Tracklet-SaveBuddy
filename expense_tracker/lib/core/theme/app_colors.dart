@@ -6,7 +6,8 @@ abstract class AppColors {
   static const Color primaryLight = Color(0xFF84A98C);
   static const Color primaryTint = Color(0xFFE8F2EC);
   static const Color primaryDark = Color(0xFF143728);
-  static const Color primaryAccent = Color(0xFF10B981);
+  static const Color primaryAccent = Color(0xFF67AD8B);
+  static const Color primaryButtonDark = Color(0xFF438164);
   static const Color amber = Color(0xFFC29B38);
 
   // Background & Surface - Warm Cream / Parchment
@@ -14,33 +15,37 @@ abstract class AppColors {
   static const Color lightSurface = Colors.white;
   static const Color lightCard = Colors.white;
 
-  // Background & Surface - Dark (Slate)
-  static const Color darkBackground = Color(0xFF0F172A);
-  static const Color darkSurface = Color(0xFF1E293B);
-  static const Color darkCard = Color(0xFF1E293B);
+  // Background & Surface - Dark (Editorial Forest Charcoal)
+  static const Color darkBackground = Color(0xFF121714);
+  static const Color darkSurface = Color(0xFF1B221E);
+  static const Color darkCard = Color(0xFF1B221E);
 
   // Financial Status Colors
   static const Color income = Color(0xFF1E6F43);
+  static const Color incomeDark = Color(0xFF67AD8B);
   static const Color incomeTint = Color(0xFFD1FAE5);
   static const Color expense = Color(0xFFB33927);
+  static const Color expenseDark = Color(0xFFD47263);
   static const Color expenseTint = Color(0xFFFEE2E2);
   static const Color warning = Color(0xFFC29B38);
+  static const Color warningDark = Color(0xFFC29E56);
   static const Color warningTint = Color(0xFFFEF3C7);
 
   // Text Colors
   static const Color textPrimary = Color(0xFF141814);
   static const Color textSecondary = Color(0xFF6E736D);
   static const Color textMuted = Color(0xFF8C8C88);
+  static const Color textMutedLight = Color(0xFF5C605A);
+  static const Color textMutedDark = Color(0xFF879088);
   static const Color textWhite = Colors.white;
 
-  // Text Colors - Dark mode (kept close to the light tokens so the design
-  // language stays consistent while remaining readable on dark surfaces).
-  static const Color textPrimaryDark = Color(0xFFF1F5F9);
-  static const Color textSecondaryDark = Color(0xFFCBD5E1);
+  // Text Colors - Dark mode (warm off-white and muted sage-gray)
+  static const Color textPrimaryDark = Color(0xFFEBECE6);
+  static const Color textSecondaryDark = Color(0xFF9AA29B);
 
   // Borders & Dividers
   static const Color borderLight = Color(0xFFE5E0D5);
-  static const Color borderDark = Color(0xFF334155);
+  static const Color borderDark = Color(0xFF2B342E);
 
   // Shadow Colors
   static const Color shadow = Color(0x0C000000);
@@ -54,7 +59,7 @@ abstract class AppColors {
   );
 
   static const LinearGradient darkCardGradient = LinearGradient(
-    colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+    colors: [Color(0xFF1B221E), Color(0xFF121714)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -95,13 +100,26 @@ extension AppThemeColors on BuildContext {
   Color get appTextSecondary =>
       isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
-  /// Muted text is intentionally identical in both themes: the slate grey has
-  /// sufficient contrast on both the cream and the dark backgrounds.
-  Color get appTextMuted => AppColors.textMuted;
+  /// Muted text tuned per theme to preserve >=4.5:1 contrast on light and dark surfaces.
+  Color get appTextMuted =>
+      isDarkMode ? AppColors.textMutedDark : AppColors.textMutedLight;
 
-  /// Brand accent that stays legible on the current background.
+  /// Brand accent that stays legible on the current background (text, icons, links).
   Color get appPrimary =>
       isDarkMode ? AppColors.primaryAccent : AppColors.primary;
+
+  /// Filled button / FAB / active pill background color.
+  Color get appButtonBg =>
+      isDarkMode ? AppColors.primaryButtonDark : AppColors.primary;
+
+  /// Foreground color with >=4.5:1 contrast on [appButtonBg].
+  Color get appOnPrimary => AppColors.textWhite;
+
+  Color get appIncome => isDarkMode ? AppColors.incomeDark : AppColors.income;
+
+  Color get appExpense => isDarkMode ? AppColors.expenseDark : AppColors.expense;
+
+  Color get appWarning => isDarkMode ? AppColors.warningDark : AppColors.warning;
 
   Color get appSurface =>
       isDarkMode ? AppColors.darkSurface : AppColors.lightSurface;

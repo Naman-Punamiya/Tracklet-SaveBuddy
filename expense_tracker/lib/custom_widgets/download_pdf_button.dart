@@ -106,15 +106,17 @@ class _DownloadPdfButtonState extends State<DownloadPdfButton> {
         child: InkWell(
           onTap: _isGenerating ? null : _handleDownloadPdf,
           borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: widget.compact ? 10 : 12,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: borderColor, width: 0.9),
-            ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40, minWidth: 44),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.compact ? 12 : 14,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderColor, width: 0.9),
+              ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -143,6 +145,7 @@ class _DownloadPdfButtonState extends State<DownloadPdfButton> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         ),

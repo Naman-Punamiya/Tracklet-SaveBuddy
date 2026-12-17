@@ -53,6 +53,11 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _animationController.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && MediaQuery.disableAnimationsOf(context)) {
+        _animationController.value = 1.0;
+      }
+    });
     _checkQuickExpenseLaunch();
 
     _timer = Timer(const Duration(seconds: 2), () {

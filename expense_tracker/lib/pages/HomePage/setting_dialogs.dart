@@ -9,6 +9,7 @@ import 'package:expense_tracker/services/auth_storage_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:expense_tracker/services/notification_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,7 +24,7 @@ class SettingDialogs {
     final nameController = TextEditingController(text: currentName);
     final emailController = TextEditingController(text: email);
 
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -82,15 +83,17 @@ class SettingDialogs {
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: context.appPrimary,
-              foregroundColor:
-                  context.isDarkMode ? const Color(0xFF052E23) : Colors.white,
+              backgroundColor: context.appButtonBg,
+              foregroundColor: context.appOnPrimary,
             ),
             child: const Text("Save Changes"),
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      nameController.dispose();
+      emailController.dispose();
+    });
   }
 
   static void showSecurityDialog({
@@ -140,6 +143,7 @@ class SettingDialogs {
                     errorText: currentError,
                     prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
                     suffixIcon: IconButton(
+                      tooltip: obscureCurrent ? 'Show password' : 'Hide password',
                       icon: Icon(
                         obscureCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                         size: 18,
@@ -157,6 +161,7 @@ class SettingDialogs {
                     errorText: newError,
                     prefixIcon: const Icon(Icons.lock_reset_rounded, size: 20),
                     suffixIcon: IconButton(
+                      tooltip: obscureNew ? 'Show password' : 'Hide password',
                       icon: Icon(
                         obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                         size: 18,
@@ -174,6 +179,7 @@ class SettingDialogs {
                     errorText: confirmError,
                     prefixIcon: const Icon(Icons.lock_rounded, size: 20),
                     suffixIcon: IconButton(
+                      tooltip: obscureConfirm ? 'Show password' : 'Hide password',
                       icon: Icon(
                         obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                         size: 18,
@@ -220,8 +226,10 @@ class SettingDialogs {
                   if (newPwd.isEmpty) {
                     newError = "Enter a new password";
                     isValid = false;
-                  } else if (newPwd.length < 4) {
-                    newError = "Must be at least 4 characters";
+                  } else if (newPwd.length < 8 ||
+                      !RegExp(r'[A-Za-z]').hasMatch(newPwd) ||
+                      !RegExp(r'\d').hasMatch(newPwd)) {
+                    newError = "Must be at least 8 characters with a letter and number";
                     isValid = false;
                   }
 
@@ -269,16 +277,19 @@ class SettingDialogs {
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: context.appPrimary,
-                foregroundColor:
-                    context.isDarkMode ? const Color(0xFF052E23) : Colors.white,
+                backgroundColor: context.appButtonBg,
+                foregroundColor: context.appOnPrimary,
               ),
               child: const Text("Update Password"),
             ),
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      currentPasswordController.dispose();
+      newPasswordController.dispose();
+      confirmPasswordController.dispose();
+    });
   }
 
   static void showNotificationsDialog({
@@ -371,7 +382,12 @@ class SettingDialogs {
                   AppNotificationService.instance.isBudgetAlertEnabled = val;
                   if (!dialogContext.mounted) return;
                   if (val) {
-                    AppNotificationService.instance.checkBudgetThreshold(850.0, 1000.0, context: dialogContext);
+                    AppNotificationService.instance.showNotificationBanner(
+                      title: "Budget Overspending Alert",
+                      body: "You'll be alerted when spending approaches 80% of a budget.",
+                      icon: Icons.notifications_active_rounded,
+                      context: dialogContext,
+                    );
                   } else {
                     AppNotificationService.instance.showNotificationBanner(
                       title: "Budget Overspending Alert",
@@ -421,7 +437,7 @@ class SettingDialogs {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFFBF9F5),
+      backgroundColor: isDark ? AppColors.darkSurface : const Color(0xFFFBF9F5),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -448,7 +464,7 @@ class SettingDialogs {
                       "Used for every amount in the app",
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                        color: isDark ? AppColors.textSecondaryDark : const Color(0xFF78716C),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -470,7 +486,9 @@ class SettingDialogs {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: isSel ? AppColors.primary : const Color(0xFFCBD5E1),
+                                    color: isSel
+                                        ? ctx.appPrimary
+                                        : (isDark ? AppColors.borderDark : const Color(0xFFCBD5E1)),
                                     width: 2,
                                   ),
                                 ),
@@ -479,8 +497,8 @@ class SettingDialogs {
                                         child: Container(
                                           width: 10,
                                           height: 10,
-                                          decoration: const BoxDecoration(
-                                            color: AppColors.primary,
+                                          decoration: BoxDecoration(
+                                            color: ctx.appPrimary,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -510,7 +528,7 @@ class SettingDialogs {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: isDark ? Colors.white70 : const Color(0xFF6B7280),
                               side: BorderSide(
-                                color: isDark ? const Color(0xFF334155) : const Color(0xFFD6CFC7),
+                                color: isDark ? AppColors.borderDark : const Color(0xFFD6CFC7),
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(999),
@@ -532,8 +550,8 @@ class SettingDialogs {
                               Navigator.pop(bottomSheetContext);
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              backgroundColor: ctx.appButtonBg,
+                              foregroundColor: ctx.appOnPrimary,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(999),
                               ),
@@ -821,9 +839,8 @@ class SettingDialogs {
     required BuildContext context,
     required VoidCallback onMessageSent,
   }) {
-    final messageController = TextEditingController();
-
-    showDialog(
+    const supportEmail = 'ndevstudioshelp@gmail.com';
+    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -831,9 +848,11 @@ class SettingDialogs {
           children: [
             Icon(Icons.headset_mic_outlined, color: context.appPrimary, size: 22),
             const SizedBox(width: 8),
-            Text(
-              "Contact Us & Feedback",
-              style: AppTextTheme.titleMediumFor(context),
+            Expanded(
+              child: Text(
+                "Contact Us & Feedback",
+                style: AppTextTheme.titleMediumFor(context),
+              ),
             ),
           ],
         ),
@@ -842,18 +861,15 @@ class SettingDialogs {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Support Email: ndevstudioshelp@gmail.com",
-              style: AppTextTheme.bodySmallFor(context).copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              "Have a question, bug report, or feature idea? Reach our team directly by email:",
+              style: AppTextTheme.bodyMediumFor(context).copyWith(height: 1.4),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: messageController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Type your message or feature request...',
-                border: OutlineInputBorder(),
+            SelectableText(
+              supportEmail,
+              style: AppTextTheme.bodyLargeFor(context).copyWith(
+                fontWeight: FontWeight.bold,
+                color: context.appPrimary,
               ),
             ),
           ],
@@ -862,21 +878,27 @@ class SettingDialogs {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(
-              "Cancel",
+              "Close",
               style: TextStyle(color: context.appTextSecondary),
             ),
           ),
-          ElevatedButton(
-            onPressed: () {
+          ElevatedButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(const ClipboardData(text: supportEmail));
+              if (!dialogContext.mounted) return;
               Navigator.pop(dialogContext);
-              onMessageSent();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Support email copied: $supportEmail"),
+                ),
+              );
             },
+            icon: const Icon(Icons.copy_rounded, size: 16),
             style: ElevatedButton.styleFrom(
-              backgroundColor: context.appPrimary,
-              foregroundColor:
-                  context.isDarkMode ? const Color(0xFF052E23) : Colors.white,
+              backgroundColor: context.appButtonBg,
+              foregroundColor: context.appOnPrimary,
             ),
-            child: const Text("Send Message"),
+            label: const Text("Copy Email"),
           ),
         ],
       ),

@@ -106,39 +106,60 @@ class ReportComponents {
             icon: const Icon(Icons.chevron_left_rounded, size: 22),
             color: _textSecondary(isDark),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             onPressed: selectedPeriodIndex == 3 ? null : onPrevious,
             tooltip: "Previous $periodWord",
           ),
-          GestureDetector(
-            onTap: selectedPeriodIndex == 1 ? onSelectMonth : null,
-            behavior: HitTestBehavior.opaque,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 14,
-                  color: accent,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  periodSelectorTitle,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _textPrimary(isDark),
+          Expanded(
+            child: Center(
+              child: Semantics(
+                button: selectedPeriodIndex == 1,
+                label: selectedPeriodIndex == 1
+                    ? "Select month, currently $periodSelectorTitle"
+                    : periodSelectorTitle,
+                child: InkWell(
+                  onTap: selectedPeriodIndex == 1 ? onSelectMonth : null,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            Icons.calendar_today_outlined,
+                            size: 14,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            periodSelectorTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: _textPrimary(isDark),
+                            ),
+                          ),
+                        ),
+                        if (selectedPeriodIndex == 1) ...[
+                          const SizedBox(width: 4),
+                          ExcludeSemantics(
+                            child: Icon(
+                              Icons.arrow_drop_down_rounded,
+                              size: 18,
+                              color: _textSecondary(isDark),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-                if (selectedPeriodIndex == 1) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_drop_down_rounded,
-                    size: 18,
-                    color: _textSecondary(isDark),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
           Row(
@@ -148,8 +169,8 @@ class ReportComponents {
                 TextButton(
                   onPressed: onCurrent,
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    minimumSize: const Size(48, 44),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(
@@ -165,7 +186,7 @@ class ReportComponents {
                 icon: const Icon(Icons.chevron_right_rounded, size: 22),
                 color: _textSecondary(isDark),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: selectedPeriodIndex == 3 ? null : onNext,
                 tooltip: "Next $periodWord",
               ),
@@ -210,7 +231,9 @@ class ReportComponents {
           ),
         ),
         const SizedBox(height: 6),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -227,13 +250,12 @@ class ReportComponents {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: (balance >= 0
                         ? (isDark ? AppColors.primaryAccent : AppColors.income)
-                        : AppColors.expense)
+                        : (isDark ? AppColors.expenseDark : AppColors.expense))
                     .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(6),
               ),
@@ -244,7 +266,7 @@ class ReportComponents {
                   fontWeight: FontWeight.w600,
                   color: balance >= 0
                       ? (isDark ? AppColors.primaryAccent : AppColors.income)
-                      : AppColors.expense,
+                      : (isDark ? AppColors.expenseDark : AppColors.expense),
                 ),
               ),
             ),
@@ -298,7 +320,7 @@ class ReportComponents {
       sections.add(
         PieChartSectionData(
           value: 1,
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E0D5),
+          color: isDark ? AppColors.borderDark : const Color(0xFFE5E0D5),
           radius: 16,
           showTitle: false,
         ),
@@ -380,27 +402,36 @@ class ReportComponents {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: cat.color,
-                                        shape: BoxShape.circle,
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      ExcludeSemantics(
+                                        child: Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: cat.color,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      "${cat.name} · ${cat.percentage.toStringAsFixed(0)}%",
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: _textPrimary(isDark),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          "${cat.name} · ${cat.percentage.toStringAsFixed(0)}%",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: _textPrimary(isDark),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   formatAmount(cat.amount),
                                   style: GoogleFonts.newsreader(
@@ -416,7 +447,7 @@ class ReportComponents {
                               height: 5,
                               width: double.infinity,
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF334155) : const Color(0xFFEFECE6),
+                                color: isDark ? AppColors.borderDark : const Color(0xFFEFECE6),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: FractionallySizedBox(
@@ -458,7 +489,7 @@ class ReportComponents {
     }
     if (maxVal == 0) maxVal = 100.0;
     final Color incomeColor = isDark ? AppColors.primaryAccent : AppColors.primary;
-    const Color expenseColor = AppColors.expense;
+    final Color expenseColor = isDark ? AppColors.expenseDark : AppColors.expense;
 
     return Container(
       width: double.infinity,
@@ -471,65 +502,79 @@ class ReportComponents {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Cash flow",
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: _textSecondary(isDark),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                Text(
+                  "Cash flow",
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textSecondary(isDark),
+                  ),
                 ),
-              ),
-              Row(
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: incomeColor,
-                          shape: BoxShape.circle,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: incomeColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        "Income",
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: _textSecondary(isDark),
+                        const SizedBox(width: 4),
+                        Text(
+                          "Income",
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: _textSecondary(isDark),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: expenseColor,
-                          shape: BoxShape.circle,
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: expenseColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        "Spending",
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: _textSecondary(isDark),
+                        const SizedBox(width: 4),
+                        Text(
+                          "Spending",
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: _textSecondary(isDark),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           SizedBox(
@@ -543,59 +588,67 @@ class ReportComponents {
                 final expenseHeight = (item.expense / maxVal).clamp(0.0, 1.0) * 80.0;
                 final isSelected = selectedBarIndex == index;
 
-                return GestureDetector(
-                  onTap: () {
-                    if (selectedBarIndex == index) {
-                      onBarSelected(null);
-                    } else {
-                      onBarSelected(index);
-                    }
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: isSelected
-                            ? BoxDecoration(
-                                color: incomeColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(6),
-                              )
-                            : null,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Container(
-                              width: 12,
-                              height: incomeHeight > 4 ? incomeHeight : 4,
-                              decoration: BoxDecoration(
-                                color: incomeColor,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
+                return Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label:
+                      "${item.label}: Income ${formatAmount(item.income)}, Spending ${formatAmount(item.expense)}",
+                  child: GestureDetector(
+                    onTap: () {
+                      if (selectedBarIndex == index) {
+                        onBarSelected(null);
+                      } else {
+                        onBarSelected(index);
+                      }
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        ExcludeSemantics(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: isSelected
+                                ? BoxDecoration(
+                                    color: incomeColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  )
+                                : null,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Container(
+                                  width: 12,
+                                  height: incomeHeight > 4 ? incomeHeight : 4,
+                                  decoration: BoxDecoration(
+                                    color: incomeColor,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Container(
+                                  width: 12,
+                                  height: expenseHeight > 4 ? expenseHeight : 4,
+                                  decoration: BoxDecoration(
+                                    color: expenseColor,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 4),
-                            Container(
-                              width: 12,
-                              height: expenseHeight > 4 ? expenseHeight : 4,
-                              decoration: BoxDecoration(
-                                color: expenseColor,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          color: isSelected ? incomeColor : _textSecondary(isDark),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected ? incomeColor : _textSecondary(isDark),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               }),
@@ -606,11 +659,13 @@ class ReportComponents {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFF5F2EB),
+                color: isDark ? AppColors.darkBackground : const Color(0xFFF5F2EB),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
                   Text(
                     "${intervalData[selectedBarIndex].label} Details:",
@@ -620,7 +675,9 @@ class ReportComponents {
                       color: _textPrimary(isDark),
                     ),
                   ),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       Text(
                         "Income: ${formatAmount(intervalData[selectedBarIndex].income)}",
@@ -630,10 +687,9 @@ class ReportComponents {
                           color: incomeColor,
                         ),
                       ),
-                      const SizedBox(width: 8),
                       Text(
                         "Spent: ${formatAmount(intervalData[selectedBarIndex].expense)}",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: expenseColor,
@@ -670,7 +726,7 @@ class ReportComponents {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF7F4EE),
+        color: isDark ? AppColors.darkCard : const Color(0xFFF7F4EE),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _borderColor(isDark), width: 0.8),
       ),
@@ -838,32 +894,42 @@ class ReportComponents {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: _accent(isDark).withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: _accent(isDark).withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.pie_chart_outline_rounded,
+                              color: _accent(isDark),
+                              size: 16,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          Icons.pie_chart_outline_rounded,
-                          color: _accent(isDark),
-                          size: 16,
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            "All Categories Breakdown",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: _textPrimary(isDark),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        "All Categories Breakdown",
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: _textPrimary(isDark),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         "${categoryBreakdown.length} categories",
@@ -896,20 +962,22 @@ class ReportComponents {
 
                 return Row(
                   children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: cat.color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        mono,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: cat.color,
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: cat.color.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          mono,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: cat.color,
+                          ),
                         ),
                       ),
                     ),
@@ -920,6 +988,8 @@ class ReportComponents {
                         children: [
                           Text(
                             cat.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -1042,8 +1112,8 @@ class ReportComponents {
                           child: Container(
                             decoration: BoxDecoration(
                               color: isCurrent
-                                  ? accent
-                                  : (isDark ? const Color(0xFF334155) : const Color(0xFFF3F0E8)),
+                                  ? (isDark ? AppColors.primaryButtonDark : accent)
+                                  : (isDark ? AppColors.darkBackground : const Color(0xFFF3F0E8)),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
@@ -1054,7 +1124,7 @@ class ReportComponents {
                                 fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                                 color: isCurrent
                                     ? Colors.white
-                                    : (isDark ? Colors.white70 : _textPrimary(isDark)),
+                                    : (isDark ? AppColors.textPrimaryDark : _textPrimary(isDark)),
                               ),
                             ),
                           ),

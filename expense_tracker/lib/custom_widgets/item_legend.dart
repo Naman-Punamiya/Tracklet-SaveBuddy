@@ -1,7 +1,8 @@
 import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/services/currency_service.dart';
 import 'package:flutter/material.dart';
 
-class LegendBox extends StatefulWidget {
+class LegendBox extends StatelessWidget {
   final Color color;
   final String name;
   final double amount;
@@ -14,33 +15,31 @@ class LegendBox extends StatefulWidget {
   });
 
   @override
-  State<LegendBox> createState() => _LegendBoxState();
-}
-
-class _LegendBoxState extends State<LegendBox> {
-  @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-
       children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: widget.color,
-            shape: BoxShape.circle,
+        ExcludeSemantics(
+          child: Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
           ),
         ),
-
-        SizedBox(width: 8),
-
-        Text(
-          "${widget.name} (₹${widget.amount.toStringAsFixed(0)})",
-          style: TextStyle(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? AppColors.textPrimaryDark
-                : AppColors.textPrimary,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            "$name (${CurrencyService.formatCompact(amount)})",
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.textPrimaryDark
+                  : AppColors.textPrimary,
+            ),
           ),
         ),
       ],

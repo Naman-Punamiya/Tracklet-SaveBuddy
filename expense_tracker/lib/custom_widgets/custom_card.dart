@@ -26,14 +26,13 @@ class _CustomCardState extends State<CustomCard> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) => setState(() => _isPressed = false),
-      onTapCancel: () => setState(() => _isPressed = false),
-      onTap: widget.onTap,
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return Semantics(
+      button: widget.onTap != null,
       child: AnimatedScale(
-        scale: _isPressed ? 0.98 : 1.0,
-        duration: const Duration(milliseconds: 150),
+        scale: (_isPressed && !reduceMotion && widget.onTap != null) ? 0.98 : 1.0,
+        duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 150),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           decoration: BoxDecoration(
@@ -46,47 +45,62 @@ class _CustomCardState extends State<CustomCard> {
                 ? null
                 : const [
                     BoxShadow(
-                      color: Color(0x0C000000), // ~5% opacity soft shadow
+                      color: Color(0x0C000000),
                       blurRadius: 12,
                       offset: Offset(0, 4),
                     ),
                   ],
           ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.primaryAccent.withValues(alpha: 0.16)
-                    : const Color(0xFFE8F6F3),
-                shape: BoxShape.circle,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTapDown: widget.onTap != null ? (_) => setState(() => _isPressed = true) : null,
+              onTapUp: widget.onTap != null ? (_) => setState(() => _isPressed = false) : null,
+              onTapCancel: widget.onTap != null ? () => setState(() => _isPressed = false) : null,
+              onTap: widget.onTap,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: ExcludeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.primaryAccent.withValues(alpha: 0.16)
+                          : AppColors.primaryTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      widget.leadingIcon,
+                      color: isDark ? AppColors.primaryAccent : AppColors.primary,
+                      size: 24,
+                    ),
+                  ),
+                ),
+                title: Text(
+                  widget.title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  widget.subtitle,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                  ),
+                ),
+                trailing: ExcludeSemantics(
+                  child: Icon(
+                    widget.trailingIcon,
+                    color: context.appTextMuted,
+                    size: 20,
+                  ),
+                ),
               ),
-              child: Icon(
-                widget.leadingIcon,
-                color: isDark ? AppColors.primaryAccent : const Color(0xFF3EAD91),
-                size: 24,
-              ),
-            ),
-            title: Text(
-              widget.title,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: isDark ? AppColors.textPrimaryDark : Colors.grey.shade900,
-              ),
-            ),
-            subtitle: Text(
-              widget.subtitle,
-              style: TextStyle(
-                fontSize: 14,
-                color: isDark ? AppColors.textSecondaryDark : Colors.grey.shade600,
-              ),
-            ),
-            trailing: Icon(
-              widget.trailingIcon,
-              color: isDark ? AppColors.textMuted : Colors.grey.shade400,
-              size: 20,
             ),
           ),
         ),

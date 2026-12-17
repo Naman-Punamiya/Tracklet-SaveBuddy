@@ -468,6 +468,11 @@ void main() {
       // Post-claim state verified: Legacy section is gone while Guest section stays independent
       expect(find.text('Previous Local Records Need Review'), findsNothing);
       expect(find.text('Guest Mode Data Ready to Back Up'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Legacy Household Ledger'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Legacy Household Ledger'), findsOneWidget);
       expect(syncCallCount, 1);
       expect(claimCommittedBeforeSync, isTrue);

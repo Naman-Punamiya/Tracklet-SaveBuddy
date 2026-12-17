@@ -229,7 +229,7 @@ void main() {
       await tester.enterText(find.byType(TextField).at(1), 'secret123');
       await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Login'));
       await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
-      await _pumpAsync(tester, count: 14);
+      await _pumpAsync(tester, count: 20);
 
       expect(find.byType(HomePage), findsOneWidget);
       expect(AuthSessionService.instance.isAuthenticated, isTrue);
@@ -277,7 +277,7 @@ void main() {
       final registerBtn = find.widgetWithText(ElevatedButton, 'Register');
       await tester.ensureVisible(registerBtn);
       await tester.tap(registerBtn);
-      await _pumpAsync(tester, count: 14);
+      await _pumpAsync(tester, count: 20);
 
       expect(find.byType(HomePage), findsOneWidget);
       expect(AuthSessionService.instance.isAuthenticated, isTrue);

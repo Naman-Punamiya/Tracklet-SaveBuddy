@@ -45,9 +45,9 @@ void main() {
       expect(light.iconTheme.color, AppColors.textPrimary);
       expect(dark.iconTheme.color, AppColors.textPrimaryDark);
 
-      // Verify floatingActionButton in dark theme uses primaryAccent for high contrast
-      expect(dark.floatingActionButtonTheme.backgroundColor, AppColors.primaryAccent);
-      expect(dark.floatingActionButtonTheme.foregroundColor, const Color(0xFF052E23));
+      // Verify floatingActionButton in dark theme uses primaryButtonDark with white foreground
+      expect(dark.floatingActionButtonTheme.backgroundColor, AppColors.primaryButtonDark);
+      expect(dark.floatingActionButtonTheme.foregroundColor, AppColors.textWhite);
 
       // Verify dialogTheme in dark theme
       expect(dark.dialogTheme.backgroundColor, AppColors.darkCard);
@@ -56,7 +56,7 @@ void main() {
 
       // Verify chipTheme in dark theme
       expect(dark.chipTheme.backgroundColor, AppColors.darkSurface);
-      expect(dark.chipTheme.selectedColor, AppColors.primaryAccent);
+      expect(dark.chipTheme.selectedColor, AppColors.primaryButtonDark);
 
       // Verify date and time picker themes in dark theme
       expect(dark.datePickerTheme.backgroundColor, AppColors.darkCard);
@@ -153,7 +153,7 @@ void main() {
       final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
       final bgColor = button.style?.backgroundColor?.resolve({WidgetState.selected}) ??
           button.style?.backgroundColor?.resolve({});
-      expect(bgColor, AppColors.primaryAccent);
+      expect(bgColor, AppColors.primaryButtonDark);
     });
 
     testWidgets('CustomCard adapts background color in light mode', (tester) async {

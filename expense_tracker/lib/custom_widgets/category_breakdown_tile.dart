@@ -24,51 +24,63 @@ class CategoryBreakdownTile extends StatelessWidget {
     final accentColor =
         isDark ? Color.lerp(color, Colors.white, 0.35)! : color;
 
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: color,
-            // child: Icon(icon, color: Colors.white),
-          ),
-          SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(category, style: TextStyle(color: textColor)),
-                    Text(
-                      CurrencyService.formatCompact(amount),
-                      style: TextStyle(color: textColor),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 4),
-                LinearProgressIndicator(
-                  value: percent / 100,
-                  minHeight: 8,
-                  color: color,
-                  backgroundColor: isDark
-                      ? AppColors.borderDark
-                      : Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ],
+    return Semantics(
+      label: '$category, ${CurrencyService.formatCompact(amount)}, ${percent.toStringAsFixed(0)} percent',
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ExcludeSemantics(
+              child: CircleAvatar(
+                radius: 20,
+                backgroundColor: color,
+              ),
             ),
-          ),
-          SizedBox(width: 10),
-          Text(
-            "${percent.toStringAsFixed(0)}%",
-            style: TextStyle(color: accentColor),
-          ),
-        ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          category,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: textColor),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        CurrencyService.formatCompact(amount),
+                        style: TextStyle(color: textColor),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(
+                    value: (percent / 100).clamp(0.0, 1.0),
+                    minHeight: 8,
+                    color: color,
+                    backgroundColor: isDark
+                        ? AppColors.borderDark
+                        : AppColors.borderLight,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              "${percent.toStringAsFixed(0)}%",
+              style: TextStyle(color: accentColor),
+            ),
+          ],
+        ),
       ),
     );
   }

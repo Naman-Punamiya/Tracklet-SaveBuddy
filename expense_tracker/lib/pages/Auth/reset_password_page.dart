@@ -24,10 +24,13 @@ class ResetPasswordPage extends StatefulWidget {
 class _ResetPasswordPageState extends State<ResetPasswordPage> {
   final TextEditingController newPasswordController = TextEditingController();
   final TextEditingController confirmPasswordController = TextEditingController();
+  final FocusNode _confirmFocusNode = FocusNode();
   late final UserRepository _userRepository;
   bool _isLoading = false;
   bool _success = false;
   String? _errorMessage;
+  String? _newPasswordError;
+  String? _confirmPasswordError;
   bool _canRequestAnother = false;
 
   @override
@@ -40,6 +43,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   void dispose() {
     newPasswordController.dispose();
     confirmPasswordController.dispose();
+    _confirmFocusNode.dispose();
     super.dispose();
   }
 
@@ -63,31 +67,29 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       });
       return;
     }
+    String? nextNewErr;
+    String? nextConfirmErr;
     if (newPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('New password cannot be empty'), backgroundColor: AppColors.expense),
-      );
-      return;
-    }
-    if (!_isPasswordValid(newPassword)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password must be at least 8 characters and include at least one letter and one number'),
-          backgroundColor: AppColors.expense,
-        ),
-      );
-      return;
+      nextNewErr = 'New password cannot be empty';
+    } else if (!_isPasswordValid(newPassword)) {
+      nextNewErr = 'Password must be at least 8 characters and include at least one letter and one number';
     }
     if (newPassword != confirmPassword) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Passwords do not match'), backgroundColor: AppColors.expense),
-      );
+      nextConfirmErr = 'Passwords do not match';
+    }
+    if (nextNewErr != null || nextConfirmErr != null) {
+      setState(() {
+        _newPasswordError = nextNewErr;
+        _confirmPasswordError = nextConfirmErr;
+      });
       return;
     }
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _newPasswordError = null;
+      _confirmPasswordError = null;
       _canRequestAnother = false;
     });
 
@@ -138,6 +140,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             isDark ? AppColors.darkBackground : AppColors.lightSurface,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Back',
           icon: Icon(
             Icons.arrow_back,
             color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
@@ -163,8 +166,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 child: Icon(
                   _success ? Icons.check_circle : Icons.password,
                   color: _success
-                      ? AppColors.income
-                      : (isDark ? AppColors.primaryAccent : AppColors.primary),
+                      ? context.appIncome
+                      : context.appPrimary,
                   size: 64,
                 ),
               ),
@@ -206,8 +209,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                   child: ElevatedButton(
                     onPressed: _goToLogin,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.textWhite,
+                      backgroundColor: context.appButtonBg,
+                      foregroundColor: context.appOnPrimary,
                       shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                     ),
                     child: const Text('Back to Login', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -259,13 +262,34 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                     hintText: 'New password',
                     icon: Icons.lock_outline,
                     isPassword: true,
+                    errorText: _newPasswordError,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.newPassword],
+                    onChanged: (_) {
+                      if (_newPasswordError != null) {
+                        setState(() => _newPasswordError = null);
+                      }
+                    },
+                    onSubmitted: (_) => _confirmFocusNode.requestFocus(),
                   ),
                   const SizedBox(height: AppSpacing.medium),
                   CustomTextfield(
                     textEditingController: confirmPasswordController,
+                    focusNode: _confirmFocusNode,
                     hintText: 'Confirm new password',
                     icon: Icons.lock_reset,
                     isPassword: true,
+                    errorText: _confirmPasswordError,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.newPassword],
+                    onChanged: (_) {
+                      if (_confirmPasswordError != null) {
+                        setState(() => _confirmPasswordError = null);
+                      }
+                    },
+                    onSubmitted: (_) {
+                      if (!_isLoading) _submit();
+                    },
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -278,15 +302,15 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
-                        foregroundColor: AppColors.textWhite,
+                        backgroundColor: context.appButtonBg,
+                        disabledBackgroundColor: context.appButtonBg.withValues(alpha: 0.6),
+                        foregroundColor: context.appOnPrimary,
                         elevation: 2,
                         shadowColor: AppColors.shadowPrimary,
                         shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                       ),
                       child: _isLoading
-                          ? const AppButtonLoading()
+                          ? AppButtonLoading(color: context.appOnPrimary)
                           : const Text('Reset password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ),

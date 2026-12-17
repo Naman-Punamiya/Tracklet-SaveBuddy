@@ -128,9 +128,10 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close filters',
                   icon: Icon(
                     Icons.close_rounded,
-                    color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+                    color: context.appTextMuted,
                   ),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -159,30 +160,37 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                 children: ["This Week", "This Month", "All"].map((dateOpt) {
                   final isSelected = _selectedDateFilter == dateOpt;
                   return Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedDateFilter = dateOpt;
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? (isDark ? AppColors.darkCard : AppColors.lightCard)
-                              : Colors.transparent,
-                          borderRadius: AppRadius.medium,
-                          boxShadow: isSelected ? AppShadows.cardShadowList : null,
-                        ),
-                        child: Center(
-                          child: Text(
-                            dateOpt,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected
-                                  ? (isDark ? AppColors.primaryAccent : AppColors.primary)
-                                  : (isDark ? AppColors.textMuted : AppColors.textSecondary),
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: dateOpt,
+                      child: InkWell(
+                        borderRadius: AppRadius.medium,
+                        onTap: () {
+                          setState(() {
+                            _selectedDateFilter = dateOpt;
+                          });
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 40),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? (isDark ? AppColors.darkCard : AppColors.lightCard)
+                                : Colors.transparent,
+                            borderRadius: AppRadius.medium,
+                            boxShadow: isSelected ? AppShadows.cardShadowList : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              dateOpt,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                color: isSelected
+                                    ? context.appPrimary
+                                    : context.appTextMuted,
+                              ),
                             ),
                           ),
                         ),
@@ -215,30 +223,37 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                 children: ["All", "Credit", "Debit"].map((typeOpt) {
                   final isSelected = _selectedType == typeOpt;
                   return Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedType = typeOpt;
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? (isDark ? AppColors.darkCard : AppColors.lightCard)
-                              : Colors.transparent,
-                          borderRadius: AppRadius.medium,
-                          boxShadow: isSelected ? AppShadows.cardShadowList : null,
-                        ),
-                        child: Center(
-                          child: Text(
-                            typeOpt == "Credit" ? "Income" : typeOpt == "Debit" ? "Expense" : "All",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected
-                                  ? (isDark ? AppColors.primaryAccent : AppColors.primary)
-                                  : (isDark ? AppColors.textMuted : AppColors.textSecondary),
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: typeOpt == "Credit" ? "Income" : typeOpt == "Debit" ? "Expense" : "All",
+                      child: InkWell(
+                        borderRadius: AppRadius.medium,
+                        onTap: () {
+                          setState(() {
+                            _selectedType = typeOpt;
+                          });
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 40),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? (isDark ? AppColors.darkCard : AppColors.lightCard)
+                                : Colors.transparent,
+                            borderRadius: AppRadius.medium,
+                            boxShadow: isSelected ? AppShadows.cardShadowList : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              typeOpt == "Credit" ? "Income" : typeOpt == "Debit" ? "Expense" : "All",
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                color: isSelected
+                                    ? context.appPrimary
+                                    : context.appTextMuted,
+                              ),
                             ),
                           ),
                         ),
@@ -275,12 +290,12 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         color: isSelected
-                            ? (isDark ? const Color(0xFF052E23) : Colors.white)
-                            : (isDark ? Colors.white70 : Colors.black87),
+                            ? Colors.white
+                            : (isDark ? AppColors.textPrimaryDark : Colors.black87),
                       ),
                       backgroundColor: isDark ? AppColors.darkSurface : AppColors.primaryTint,
-                      selectedColor: isDark ? AppColors.primaryAccent : AppColors.primary,
-                      checkmarkColor: isDark ? const Color(0xFF052E23) : Colors.white,
+                      selectedColor: isDark ? AppColors.primaryButtonDark : AppColors.primary,
+                      checkmarkColor: Colors.white,
                       side: isDark ? const BorderSide(color: AppColors.borderDark) : null,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       onSelected: (_) {
@@ -322,7 +337,7 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
                         color: _selectedCategory == "All"
-                            ? (isDark ? AppColors.primaryAccent : AppColors.primary)
+                            ? (isDark ? AppColors.primaryButtonDark : AppColors.primary)
                             : (isDark ? AppColors.darkSurface : AppColors.primaryTint),
                         borderRadius: AppRadius.pill,
                       ),
@@ -332,7 +347,7 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: _selectedCategory == "All"
-                              ? (isDark ? const Color(0xFF052E23) : Colors.white)
+                              ? Colors.white
                               : (isDark ? AppColors.primaryAccent : AppColors.primary),
                         ),
                       ),
@@ -354,7 +369,7 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? (isDark ? AppColors.primaryAccent : AppColors.primary)
+                              ? (isDark ? AppColors.primaryButtonDark : AppColors.primary)
                               : (isDark ? AppColors.darkSurface : AppColors.primaryTint),
                           borderRadius: AppRadius.pill,
                         ),
@@ -365,7 +380,7 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                               iconData,
                               size: 14,
                               color: isSelected
-                                  ? (isDark ? const Color(0xFF052E23) : Colors.white)
+                                  ? Colors.white
                                   : (isDark ? AppColors.primaryAccent : AppColors.primary),
                             ),
                             const SizedBox(width: 6),
@@ -375,8 +390,8 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                                 fontSize: 12,
                                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                                 color: isSelected
-                                    ? (isDark ? const Color(0xFF052E23) : Colors.white)
-                                    : (isDark ? Colors.white70 : Colors.black87),
+                                    ? Colors.white
+                                    : (isDark ? AppColors.textPrimaryDark : Colors.black87),
                               ),
                             ),
                           ],
@@ -426,8 +441,8 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                       Navigator.pop(context);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? AppColors.primaryAccent : AppColors.primary,
-                      foregroundColor: isDark ? const Color(0xFF052E23) : Colors.white,
+                      backgroundColor: isDark ? AppColors.primaryButtonDark : AppColors.primary,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),

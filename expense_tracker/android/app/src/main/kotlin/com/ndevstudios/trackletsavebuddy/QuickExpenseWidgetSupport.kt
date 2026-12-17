@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -255,7 +256,7 @@ internal object QuickExpenseWidgetSupport {
         views.setTextViewText(R.id.widget_month_spent, snapshot.monthSpent)
         views.setImageViewBitmap(
             R.id.widget_donut_chart,
-            renderDonutBitmap(snapshot.monthSegments),
+            renderDonutBitmap(context, snapshot.monthSegments),
         )
 
         val openIntent = buildMainAppPendingIntent(context, appWidgetId + 30000)
@@ -347,7 +348,9 @@ internal object QuickExpenseWidgetSupport {
         appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
-    private fun renderDonutBitmap(segments: List<Float>): Bitmap {
+    private fun renderDonutBitmap(context: Context, segments: List<Float>): Bitmap {
+        val isNight = (context.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val sizePx = 220
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -361,16 +364,25 @@ internal object QuickExpenseWidgetSupport {
             strokeCap = Paint.Cap.BUTT
         }
 
-        val palette = intArrayOf(
-            Color.parseColor("#1E4D38"), // Forest green
-            Color.parseColor("#8FA896"), // Sage green
-            Color.parseColor("#A89166"), // Warm ochre
-            Color.parseColor("#E5E1D7"), // Warm stone
-        )
+        val palette = if (isNight) {
+            intArrayOf(
+                Color.parseColor("#5EA080"), // Sage mint
+                Color.parseColor("#A5B2A3"), // Pale sage gray
+                Color.parseColor("#BFA065"), // Warm ochre
+                Color.parseColor("#3C453E"), // Deep olive gray
+            )
+        } else {
+            intArrayOf(
+                Color.parseColor("#1E4D38"), // Forest green
+                Color.parseColor("#8FA896"), // Sage green
+                Color.parseColor("#A89166"), // Warm ochre
+                Color.parseColor("#E5E1D7"), // Warm stone
+            )
+        }
 
         val total = segments.sum()
         if (total <= 0f) {
-            paint.color = Color.parseColor("#E5E1D7")
+            paint.color = Color.parseColor(if (isNight) "#3C453E" else "#E5E1D7")
             canvas.drawArc(rect, 0f, 360f, false, paint)
             return bitmap
         }

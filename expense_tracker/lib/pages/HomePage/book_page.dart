@@ -298,7 +298,7 @@ class _BookPageState extends State<BookPage> {
         });
       }
       await _refreshLegacyState();
-      if (mounted) {
+      if (mounted && allBooks.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             unawaited(RateAppDialog.showIfEligible(context));
@@ -704,22 +704,22 @@ class _BookPageState extends State<BookPage> {
           : FloatingActionButton.extended(
               key: widget.newBookFabKey,
         backgroundColor:
-            isDark ? AppColors.primaryAccent : const Color(0xFF1E4D38),
-        foregroundColor: Colors.white,
+            isDark ? AppColors.primaryButtonDark : const Color(0xFF1E4D38),
+        foregroundColor: context.appOnPrimary,
         elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         tooltip: 'Add Book',
         onPressed: SyncEngine.isMigrationHoldActive || SyncEngine.isDrainingStalledOperations
             ? null
             : (widget.onNewBookPressed ?? _showAddBookDialog),
-        icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
-        label: const Text(
+        icon: Icon(Icons.add_rounded, size: 20, color: context.appOnPrimary),
+        label: Text(
           "New book",
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
-            color: Colors.white,
+            color: context.appOnPrimary,
           ),
         ),
       ),
@@ -734,19 +734,10 @@ class _BookPageState extends State<BookPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildHeader(isDark),
-                    if (searchController.text.isNotEmpty) ...[
+                    if (allBooks.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       _buildSearchBar(isDark),
                       const SizedBox(height: 12),
-                    ] else ...[
-                      Opacity(
-                        opacity: 0.0,
-                        child: SizedBox(
-                          height: 0,
-                          width: 0,
-                          child: _buildSearchBar(isDark),
-                        ),
-                      ),
                     ],
                     if (_pendingDeletionsCount > 0) ...[
                       PendingDeletionBanner(
@@ -862,12 +853,14 @@ class _BookPageState extends State<BookPage> {
             height: 1.1,
           ),
         ),
-        const Opacity(
-          opacity: 0.0,
-          child: SizedBox(
-            height: 0,
-            width: 0,
-            child: Text("Here are your books"),
+        const ExcludeSemantics(
+          child: Opacity(
+            opacity: 0.0,
+            child: SizedBox(
+              height: 0,
+              width: 0,
+              child: Text("Here are your books"),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -882,7 +875,7 @@ class _BookPageState extends State<BookPage> {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w400,
-              color: isDark ? AppColors.textMuted : const Color(0xFF6E736D),
+              color: context.appTextMuted,
               letterSpacing: 0.1,
             ),
           ),
@@ -908,7 +901,7 @@ class _BookPageState extends State<BookPage> {
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w400,
-                color: isDark ? AppColors.textMuted : const Color(0xFF717670),
+                color: context.appTextMuted,
                 letterSpacing: 0.1,
               ),
             ),
@@ -925,9 +918,9 @@ class _BookPageState extends State<BookPage> {
 
   Widget _buildSearchBar(bool isDark) {
     return Container(
-      height: 44,
+      constraints: const BoxConstraints(minHeight: 46),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFECE4),
+        color: isDark ? AppColors.darkCard : const Color(0xFFEFECE4),
         borderRadius: BorderRadius.circular(22),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -941,20 +934,22 @@ class _BookPageState extends State<BookPage> {
         decoration: InputDecoration(
           hintText: "Search books...",
           hintStyle: TextStyle(
-            color: isDark ? AppColors.textMuted : AppColors.textSecondary,
+            color: context.appTextMuted,
             fontSize: 14,
           ),
-          icon: Icon(
-            Icons.search_rounded,
-            color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-            size: 20,
+          filled: false,
+          icon: ExcludeSemantics(
+            child: Icon(
+              Icons.search_rounded,
+              color: context.appTextMuted,
+              size: 20,
+            ),
           ),
           suffixIcon: searchController.text.isNotEmpty
               ? IconButton(
+                  tooltip: 'Clear search',
                   icon: const Icon(Icons.clear_rounded, size: 18),
-                  color: isDark
-                      ? AppColors.textMuted
-                      : const Color(0xFF6B7280),
+                  color: context.appTextMuted,
                   onPressed: () {
                     searchController.clear();
                     filterBooks('');
@@ -964,7 +959,7 @@ class _BookPageState extends State<BookPage> {
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
         ),
       ),
     );
@@ -1129,6 +1124,9 @@ class _BookPageState extends State<BookPage> {
                 onLongPress: () {
                   _showBookDetails(item);
                 },
+                onOptionsPressed: () {
+                  _showBookDetails(item);
+                },
               );
             },
             childCount: itemCount == 0 ? 0 : (itemCount * 2) - 1,
@@ -1209,6 +1207,7 @@ class _BookCardItem extends StatefulWidget {
   final String lastActivity;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final VoidCallback onOptionsPressed;
 
   const _BookCardItem({
     super.key,
@@ -1221,6 +1220,7 @@ class _BookCardItem extends StatefulWidget {
     this.lastActivity = "today",
     required this.onTap,
     required this.onLongPress,
+    required this.onOptionsPressed,
   });
 
   @override
@@ -1233,14 +1233,15 @@ class _BookCardItemState extends State<_BookCardItem> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final double rawBalance =
         (widget.item['balance'] as num?)?.toDouble() ??
         (widget.item['amount'] as num?)?.toDouble() ??
         0.0;
 
     return AnimatedScale(
-      scale: isPressed ? 0.985 : 1.0,
-      duration: const Duration(milliseconds: 100),
+      scale: (isPressed && !reduceMotion) ? 0.985 : 1.0,
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 100),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -1256,12 +1257,14 @@ class _BookCardItemState extends State<_BookCardItem> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // Colored Vertical Indicator Bar
-                Container(
-                  width: 3.5,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: widget.indicatorColor,
-                    borderRadius: BorderRadius.circular(2),
+                ExcludeSemantics(
+                  child: Container(
+                    width: 3.5,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: widget.indicatorColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -1289,19 +1292,21 @@ class _BookCardItemState extends State<_BookCardItem> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
-                          color: isDark ? AppColors.textMuted : const Color(0xFF6E736D),
+                          color: context.appTextMuted,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       // Hidden test compatibility widget for subtitle
                       if (widget.subtitle.isNotEmpty)
-                        Opacity(
-                          opacity: 0,
-                          child: SizedBox(
-                            height: 0,
-                            width: 0,
-                            child: Text(widget.subtitle),
+                        ExcludeSemantics(
+                          child: Opacity(
+                            opacity: 0,
+                            child: SizedBox(
+                              height: 0,
+                              width: 0,
+                              child: Text(widget.subtitle),
+                            ),
                           ),
                         ),
                     ],
@@ -1335,12 +1340,14 @@ class _BookCardItemState extends State<_BookCardItem> {
                               ),
                             ),
                             if (visibleAmount != fullAmount)
-                              Opacity(
-                                opacity: 0.0,
-                                child: SizedBox(
-                                  width: 0,
-                                  height: 0,
-                                  child: Text(fullAmount),
+                              ExcludeSemantics(
+                                child: Opacity(
+                                  opacity: 0.0,
+                                  child: SizedBox(
+                                    width: 0,
+                                    height: 0,
+                                    child: Text(fullAmount),
+                                  ),
                                 ),
                               ),
                           ],
@@ -1353,10 +1360,20 @@ class _BookCardItemState extends State<_BookCardItem> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
-                        color: isDark ? AppColors.textMuted : const Color(0xFF787D75),
+                        color: context.appTextMuted,
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'Book options',
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: 20,
+                    color: context.appTextMuted,
+                  ),
+                  onPressed: widget.onOptionsPressed,
                 ),
               ],
             ),

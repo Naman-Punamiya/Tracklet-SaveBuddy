@@ -262,33 +262,37 @@ class _ExpenseReportState extends State<ExpenseReport> {
         ReportIntervalData(label: "Q4", income: MoneyUtils.fromMinorUnits(incsMinor[3]), expense: MoneyUtils.fromMinorUnits(expsMinor[3])),
       ];
     } else {
-      // All time: Last 4 years
+      // All time: Distinct sorted years present in data (or last 4 years if empty)
       final currentYear = DateTime.now().year;
-      final years = [currentYear - 3, currentYear - 2, currentYear - 1, currentYear];
-      final List<int> incsMinor = List.filled(4, 0);
-      final List<int> expsMinor = List.filled(4, 0);
+      final Set<int> yearSet = {};
       for (var item in items) {
-        final date = _parseDate(item['date']);
-        final yIndex = years.indexOf(date.year);
+        yearSet.add(_parseDate(item['date']).year);
+      }
+      final List<int> years = yearSet.isEmpty
+          ? [currentYear - 3, currentYear - 2, currentYear - 1, currentYear]
+          : (yearSet.toList()..sort());
+      final Map<int, int> incsMinor = {for (final y in years) y: 0};
+      final Map<int, int> expsMinor = {for (final y in years) y: 0};
+      for (var item in items) {
+        final y = _parseDate(item['date']).year;
         final amtMinor = item is Map
             ? MoneyUtils.rowMinorUnits(item)
             : MoneyUtils.toMinorUnits(item['amount']);
-        if (yIndex >= 0) {
-          if (isTransactionCredit(item['credit'])) {
-            incsMinor[yIndex] += amtMinor;
-          } else {
-            expsMinor[yIndex] += amtMinor;
-          }
+        if (isTransactionCredit(item['credit'])) {
+          incsMinor[y] = (incsMinor[y] ?? 0) + amtMinor;
+        } else {
+          expsMinor[y] = (expsMinor[y] ?? 0) + amtMinor;
         }
       }
-      return List.generate(
-        4,
-        (i) => ReportIntervalData(
-          label: "${years[i]}",
-          income: MoneyUtils.fromMinorUnits(incsMinor[i]),
-          expense: MoneyUtils.fromMinorUnits(expsMinor[i]),
-        ),
-      );
+      return years
+          .map(
+            (y) => ReportIntervalData(
+              label: "$y",
+              income: MoneyUtils.fromMinorUnits(incsMinor[y] ?? 0),
+              expense: MoneyUtils.fromMinorUnits(expsMinor[y] ?? 0),
+            ),
+          )
+          .toList();
     }
   }
 
@@ -411,8 +415,8 @@ class _ExpenseReportState extends State<ExpenseReport> {
                           });
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
+                          backgroundColor: context.appButtonBg,
+                          foregroundColor: context.appOnPrimary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
                         child: const Text("Retry"),
@@ -588,32 +592,39 @@ class _ExpenseReportState extends State<ExpenseReport> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
-          child: GestureDetector(
-            onTap: () => Navigator.maybePop(context),
-            behavior: HitTestBehavior.opaque,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.chevron_left_rounded,
-                  size: 22,
-                  color: isDark ? AppColors.primaryAccent : AppColors.primary,
-                ),
-                const SizedBox(width: 2),
-                Flexible(
-                  child: Text(
-                    backLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.caveat(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      fontStyle: FontStyle.italic,
+          child: Semantics(
+            button: true,
+            label: 'Back to $backLabel',
+            child: InkWell(
+              onTap: () => Navigator.maybePop(context),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.chevron_left_rounded,
+                      size: 22,
                       color: isDark ? AppColors.primaryAccent : AppColors.primary,
                     ),
-                  ),
+                    const SizedBox(width: 2),
+                    Flexible(
+                      child: Text(
+                        backLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.caveat(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          fontStyle: FontStyle.italic,
+                          color: isDark ? AppColors.primaryAccent : AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -697,34 +708,39 @@ class _ExpenseReportState extends State<ExpenseReport> {
   Widget _buildPeriodTab(String label, int index, bool isDark) {
     final isSelected = _selectedPeriodIndex == index;
     final activeColor = isDark ? AppColors.primaryAccent : AppColors.primary;
-    final inactiveColor = isDark ? AppColors.textMuted : AppColors.textSecondary;
+    final inactiveColor = isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
 
-    return GestureDetector(
-      onTap: () => _onPeriodTabChanged(index),
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? activeColor : inactiveColor,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: InkWell(
+        onTap: () => _onPeriodTabChanged(index),
+        borderRadius: BorderRadius.circular(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? activeColor : inactiveColor,
+                ),
               ),
             ),
-          ),
-          Container(
-            width: 24,
-            height: 2.5,
-            decoration: BoxDecoration(
-              color: isSelected ? activeColor : Colors.transparent,
-              borderRadius: BorderRadius.circular(2),
+            Container(
+              width: 24,
+              height: 2.5,
+              decoration: BoxDecoration(
+                color: isSelected ? activeColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

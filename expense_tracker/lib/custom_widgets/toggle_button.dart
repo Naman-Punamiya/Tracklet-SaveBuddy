@@ -1,3 +1,4 @@
+import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 typedef ToggleCallback = void Function(bool isCredit);
@@ -34,62 +35,77 @@ class _ToggleButtonState extends State<ToggleButton> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final unselectedBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final unselectedBg = isDark ? AppColors.darkCard : Colors.white;
     final selectedBg =
-        isDark ? const Color(0xFF334155) : Colors.grey.shade700;
+        isDark ? AppColors.primaryButtonDark : Colors.grey.shade700;
     final selectedText = Colors.white;
     final unselectedText =
-        isDark ? const Color(0xFFE2E8F0) : Colors.grey.shade700;
+        isDark ? AppColors.textPrimaryDark : Colors.grey.shade700;
 
-    return Container(
-      width: 220,
-      height: 50,
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: isDark ? const Color(0xFF475569) : Colors.grey.shade400,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 200, maxWidth: 260, minHeight: 48),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: isDark ? AppColors.borderDark : Colors.grey.shade400,
+          ),
+          borderRadius: BorderRadius.circular(4),
         ),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(
-        children: [
-          // DEBIT BUTTON
-          Expanded(
-            child: GestureDetector(
-              onTap: () => _toggle(false),
-              child: Container(
-                color: !isCredit ? selectedBg : unselectedBg,
-                child: Center(
-                  child: Text(
-                    "DEBIT",
-                    style: TextStyle(
-                      color: !isCredit ? selectedText : unselectedText,
-                      fontWeight: FontWeight.bold,
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              // DEBIT BUTTON
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: !isCredit,
+                  label: 'Debit',
+                  child: InkWell(
+                    onTap: () => _toggle(false),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      color: !isCredit ? selectedBg : unselectedBg,
+                      child: Center(
+                        child: Text(
+                          "DEBIT",
+                          style: TextStyle(
+                            color: !isCredit ? selectedText : unselectedText,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
 
-          // CREDIT BUTTON
-          Expanded(
-            child: GestureDetector(
-              onTap: () => _toggle(true),
-              child: Container(
-                color: isCredit ? selectedBg : unselectedBg,
-                child: Center(
-                  child: Text(
-                    "CREDIT",
-                    style: TextStyle(
-                      color: isCredit ? selectedText : unselectedText,
-                      fontWeight: FontWeight.bold,
+              // CREDIT BUTTON
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: isCredit,
+                  label: 'Credit',
+                  child: InkWell(
+                    onTap: () => _toggle(true),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      color: isCredit ? selectedBg : unselectedBg,
+                      child: Center(
+                        child: Text(
+                          "CREDIT",
+                          style: TextStyle(
+                            color: isCredit ? selectedText : unselectedText,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

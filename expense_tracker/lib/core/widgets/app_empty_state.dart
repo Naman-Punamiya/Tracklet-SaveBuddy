@@ -62,25 +62,27 @@ class AppEmptyState extends StatelessWidget {
             ),
             if (buttonLabel != null && onButtonPressed != null) ...[
               SizedBox(height: isCompact ? AppSpacing.large : AppSpacing.xxLarge),
-              SizedBox(
-                width: 180,
-                height: AppDimensions.buttonHeight50,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 180,
+                  minHeight: AppDimensions.buttonHeight50,
+                ),
                 child: ElevatedButton.icon(
                   key: buttonKey,
                   onPressed: onButtonPressed,
                   icon: Icon(
                     Icons.add_rounded,
-                    color: isDark ? const Color(0xFF052E23) : AppColors.textWhite,
+                    color: AppColors.textWhite,
                     size: AppDimensions.icon22,
                   ),
                   label: Text(
                     buttonLabel!,
                     style: AppTextTheme.buttonText.copyWith(
-                      color: isDark ? const Color(0xFF052E23) : AppColors.textWhite,
+                      color: AppColors.textWhite,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? AppColors.primaryAccent : AppColors.primary,
+                    backgroundColor: isDark ? AppColors.primaryButtonDark : AppColors.primary,
                     elevation: 2,
                     shape: RoundedRectangleBorder(
                       borderRadius: AppRadius.medium,

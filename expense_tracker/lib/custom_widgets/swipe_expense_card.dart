@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 class SwipeExpenseCard extends StatefulWidget {
@@ -137,7 +138,12 @@ class _SwipeExpenseCardState extends State<SwipeExpenseCard>
           ),
         ),
 
-        GestureDetector(
+        Semantics(
+          customSemanticsActions: {
+            const CustomSemanticsAction(label: 'Edit'): widget.onEdit,
+            const CustomSemanticsAction(label: 'Delete'): widget.onDelete,
+          },
+          child: GestureDetector(
           onHorizontalDragUpdate: (details) {
             setState(() {
               double delta = details.delta.dx;
@@ -200,6 +206,7 @@ class _SwipeExpenseCardState extends State<SwipeExpenseCard>
               ),
             ),
           ),
+        ),
         ),
       ],
     );

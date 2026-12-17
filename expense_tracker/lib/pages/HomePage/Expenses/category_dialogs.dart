@@ -6,6 +6,60 @@ import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/category_icon.dart';
 
 class CategoryDialogs {
+  static Widget _buildIconPicker({
+    required List<CategoryIcon> categoryIcons,
+    required CategoryIcon selectedIcon,
+    required ValueChanged<CategoryIcon> onSelect,
+  }) {
+    return SizedBox(
+      height: 200,
+      child: GridView.builder(
+        physics: const BouncingScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 5,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+        ),
+        itemCount: categoryIcons.length,
+        itemBuilder: (context, index) {
+          final iconItem = categoryIcons[index];
+          final isSelected = selectedIcon.name == iconItem.name;
+          final primary = context.appPrimary;
+          final onPrimary = context.appOnPrimary;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+
+          return Semantics(
+            button: true,
+            selected: isSelected,
+            label: "${iconItem.name} icon",
+            child: InkWell(
+              onTap: () => onSelect(iconItem),
+              customBorder: const CircleBorder(),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected
+                      ? primary
+                      : (isDark
+                          ? AppColors.primaryAccent.withValues(alpha: 0.16)
+                          : AppColors.primaryTint),
+                  border: isSelected
+                      ? Border.all(color: primary, width: 2)
+                      : null,
+                ),
+                child: Icon(
+                  iconItem.icon,
+                  color: isSelected ? onPrimary : primary,
+                  size: 22,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   static void showAddCategoryDialog({
     required BuildContext context,
     required TextEditingController nameController,
@@ -15,6 +69,7 @@ class CategoryDialogs {
     nameController.clear();
     CategoryIcon selectedIcon = categoryIcons.first;
     bool isSaving = false;
+    String? nameError;
 
     showDialog(
       context: context,
@@ -35,8 +90,15 @@ class CategoryDialogs {
                     children: [
                       TextField(
                         controller: nameController,
+                        textCapitalization: TextCapitalization.words,
+                        onChanged: (_) {
+                          if (nameError != null) {
+                            dialogSetState(() => nameError = null);
+                          }
+                        },
                         decoration: InputDecoration(
                           labelText: "Category Name",
+                          errorText: nameError,
                           prefixIcon: Icon(Icons.category_outlined, color: context.appPrimary),
                           border: OutlineInputBorder(borderRadius: AppRadius.medium),
                           focusedBorder: OutlineInputBorder(
@@ -54,63 +116,12 @@ class CategoryDialogs {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 200,
-                        child: GridView.builder(
-                          physics: const BouncingScrollPhysics(),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 5,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                          ),
-                          itemCount: categoryIcons.length,
-                          itemBuilder: (context, index) {
-                            final iconItem = categoryIcons[index];
-                            final isDark = Theme.of(context).brightness ==
-                                Brightness.dark;
-                            final isSelected = selectedIcon.name == iconItem.name;
-
-                            return GestureDetector(
-                              onTap: () {
-                                dialogSetState(() {
-                                  selectedIcon = iconItem;
-                                });
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isSelected
-                                      ? (isDark
-                                          ? AppColors.primaryAccent
-                                          : AppColors.primary)
-                                      : (isDark
-                                          ? AppColors.primaryAccent
-                                              .withValues(alpha: 0.16)
-                                          : AppColors.primaryTint),
-                                  border: isSelected
-                                      ? Border.all(
-                                          color: isDark
-                                              ? AppColors.primaryAccent
-                                              : AppColors.primary,
-                                          width: 2,
-                                        )
-                                      : null,
-                                ),
-                                child: Icon(
-                                  iconItem.icon,
-                                  color: isSelected
-                                      ? (isDark
-                                          ? const Color(0xFF052E23)
-                                          : AppColors.textWhite)
-                                      : (isDark
-                                          ? AppColors.primaryAccent
-                                          : AppColors.primary),
-                                  size: 22,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      _buildIconPicker(
+                        categoryIcons: categoryIcons,
+                        selectedIcon: selectedIcon,
+                        onSelect: (iconItem) {
+                          dialogSetState(() => selectedIcon = iconItem);
+                        },
                       ),
                     ],
                   ),
@@ -127,12 +138,9 @@ class CategoryDialogs {
                       : () async {
                           final name = nameController.text.trim();
                           if (name.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("Please enter a category name"),
-                                backgroundColor: AppColors.expense,
-                              ),
-                            );
+                            dialogSetState(() {
+                              nameError = "Please enter a category name";
+                            });
                             return;
                           }
 
@@ -141,12 +149,8 @@ class CategoryDialogs {
                           await onAdd(name, selectedIcon.name);
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.primaryAccent
-                        : AppColors.primary,
-                    foregroundColor: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF052E23)
-                        : AppColors.textWhite,
+                    backgroundColor: context.appButtonBg,
+                    foregroundColor: context.appOnPrimary,
                     shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                   ),
                   child: isSaving ? const AppButtonLoading() : const Text("Add"),
@@ -173,6 +177,7 @@ class CategoryDialogs {
       orElse: () => categoryIcons.first,
     );
     bool isSaving = false;
+    String? nameError;
 
     showDialog(
       context: context,
@@ -193,8 +198,15 @@ class CategoryDialogs {
                     children: [
                       TextField(
                         controller: nameController,
+                        textCapitalization: TextCapitalization.words,
+                        onChanged: (_) {
+                          if (nameError != null) {
+                            dialogSetState(() => nameError = null);
+                          }
+                        },
                         decoration: InputDecoration(
                           labelText: "Category Name",
+                          errorText: nameError,
                           prefixIcon: Icon(Icons.category_outlined, color: context.appPrimary),
                           border: OutlineInputBorder(borderRadius: AppRadius.medium),
                           focusedBorder: OutlineInputBorder(
@@ -212,63 +224,12 @@ class CategoryDialogs {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 200,
-                        child: GridView.builder(
-                          physics: const BouncingScrollPhysics(),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 5,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                          ),
-                          itemCount: categoryIcons.length,
-                          itemBuilder: (context, index) {
-                            final iconItem = categoryIcons[index];
-                            final isDark = Theme.of(context).brightness ==
-                                Brightness.dark;
-                            final isSelected = selectedIcon.name == iconItem.name;
-
-                            return GestureDetector(
-                              onTap: () {
-                                dialogSetState(() {
-                                  selectedIcon = iconItem;
-                                });
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isSelected
-                                      ? (isDark
-                                          ? AppColors.primaryAccent
-                                          : AppColors.primary)
-                                      : (isDark
-                                          ? AppColors.primaryAccent
-                                              .withValues(alpha: 0.16)
-                                          : AppColors.primaryTint),
-                                  border: isSelected
-                                      ? Border.all(
-                                          color: isDark
-                                              ? AppColors.primaryAccent
-                                              : AppColors.primary,
-                                          width: 2,
-                                        )
-                                      : null,
-                                ),
-                                child: Icon(
-                                  iconItem.icon,
-                                  color: isSelected
-                                      ? (isDark
-                                          ? const Color(0xFF052E23)
-                                          : AppColors.textWhite)
-                                      : (isDark
-                                          ? AppColors.primaryAccent
-                                          : AppColors.primary),
-                                  size: 22,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      _buildIconPicker(
+                        categoryIcons: categoryIcons,
+                        selectedIcon: selectedIcon,
+                        onSelect: (iconItem) {
+                          dialogSetState(() => selectedIcon = iconItem);
+                        },
                       ),
                     ],
                   ),
@@ -285,12 +246,9 @@ class CategoryDialogs {
                       : () async {
                           final name = nameController.text.trim();
                           if (name.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("Please enter a category name"),
-                                backgroundColor: AppColors.expense,
-                              ),
-                            );
+                            dialogSetState(() {
+                              nameError = "Please enter a category name";
+                            });
                             return;
                           }
 
@@ -299,12 +257,8 @@ class CategoryDialogs {
                           await onUpdate(item['id'].toString(), name, selectedIcon.name);
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.primaryAccent
-                        : AppColors.primary,
-                    foregroundColor: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF052E23)
-                        : AppColors.textWhite,
+                    backgroundColor: context.appButtonBg,
+                    foregroundColor: context.appOnPrimary,
                     shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                   ),
                   child: isSaving ? const AppButtonLoading() : const Text("Save"),
@@ -339,8 +293,8 @@ class CategoryDialogs {
               await onDelete(item['id'].toString());
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
+              backgroundColor: context.appExpense,
+              foregroundColor: context.appOnPrimary,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
             ),
             child: const Text("Delete"),

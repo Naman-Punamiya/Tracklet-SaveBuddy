@@ -159,29 +159,34 @@ class _RateAppDialogState extends State<RateAppDialog> {
                 children: List.generate(5, (index) {
                   final int starValue = index + 1;
                   final bool isSelected = _selectedRating >= starValue;
-                  return InkWell(
-                    key: Key('rate_dialog_star_$starValue'),
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () {
-                      setState(() {
-                        _selectedRating = starValue;
-                      });
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 4,
-                      ),
-                      child: Icon(
-                        isSelected
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
-                        size: 36,
-                        color: isSelected
-                            ? (context.isDarkMode
-                                ? AppColors.amber
-                                : AppColors.primary)
-                            : primaryColor,
+                  return Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: 'Rate $starValue of 5 stars',
+                    child: InkWell(
+                      key: Key('rate_dialog_star_$starValue'),
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {
+                        setState(() {
+                          _selectedRating = starValue;
+                        });
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 6,
+                        ),
+                        child: Icon(
+                          isSelected
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 36,
+                          color: isSelected
+                              ? (context.isDarkMode
+                                  ? AppColors.amber
+                                  : AppColors.primary)
+                              : primaryColor,
+                        ),
                       ),
                     ),
                   );
@@ -201,31 +206,33 @@ class _RateAppDialogState extends State<RateAppDialog> {
                 ),
               ),
               const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  key: const Key('rate_dialog_play_store_button'),
-                  onPressed: _isSubmitting ? null : _handleRateOnPlayStore,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 50),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    key: const Key('rate_dialog_play_store_button'),
+                    onPressed: _isSubmitting ? null : _handleRateOnPlayStore,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appButtonBg,
+                      foregroundColor: context.appOnPrimary,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                  ),
-                  child: const Text(
-                    'Rate on Play Store',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
+                    child: const Text(
+                      'Rate on Play Store',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextButton(
                 key: const Key('rate_dialog_maybe_later_button'),
                 onPressed: _isSubmitting ? null : _handleMaybeLater,
@@ -233,9 +240,9 @@ class _RateAppDialogState extends State<RateAppDialog> {
                   foregroundColor: primaryColor,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 8,
+                    vertical: 10,
                   ),
-                  minimumSize: const Size(0, 36),
+                  minimumSize: const Size(48, 44),
                 ),
                 child: const Text(
                   'Maybe later',
@@ -249,13 +256,12 @@ class _RateAppDialogState extends State<RateAppDialog> {
                 key: const Key('rate_dialog_dont_ask_button'),
                 onPressed: _isSubmitting ? null : _handleDontAskAgain,
                 style: TextButton.styleFrom(
-                  foregroundColor: context.appTextMuted,
+                  foregroundColor: context.appTextSecondary,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 4,
+                    vertical: 10,
                   ),
-                  minimumSize: const Size(0, 30),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(48, 44),
                 ),
                 child: const Text(
                   "Don't ask again",
@@ -278,15 +284,17 @@ class _NotebookBadgeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = context.isDarkMode;
+    final Color bookColor = isDark ? AppColors.primaryButtonDark : AppColors.primary;
     return Container(
       width: 44,
       height: 54,
       decoration: BoxDecoration(
-        color: AppColors.primary,
+        color: bookColor,
         borderRadius: BorderRadius.circular(6),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.2),
+            color: bookColor.withValues(alpha: 0.2),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -303,7 +311,9 @@ class _NotebookBadgeIcon extends StatelessWidget {
               bottom: 0,
               width: 8,
               child: Container(
-                color: AppColors.primaryDark.withValues(alpha: 0.45),
+                color: isDark
+                    ? AppColors.primaryAccent.withValues(alpha: 0.35)
+                    : AppColors.primaryDark.withValues(alpha: 0.45),
               ),
             ),
             // Two embossed cover lines

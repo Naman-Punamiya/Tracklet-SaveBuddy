@@ -44,10 +44,10 @@ class _BookListSkeletonState extends State<BookListSkeleton>
   Widget _buildSkeletonCard(bool isDark) {
     final baseColor = isDark ? AppColors.darkCard : Colors.white;
     final placeholderColor = isDark
-        ? const Color(0xFF334155)
+        ? AppColors.borderDark
         : const Color(0xFFE2E8F0);
     final subtlePlaceholder = isDark
-        ? const Color(0xFF1E293B)
+        ? AppColors.darkBackground
         : const Color(0xFFF1F5F9);
 
     return Container(
@@ -136,7 +136,7 @@ class _BookListSkeletonState extends State<BookListSkeleton>
       itemBuilder: (context, index) => _buildSkeletonCard(isDark),
     );
 
-    if (!widget.animate) {
+    if (!widget.animate || MediaQuery.disableAnimationsOf(context)) {
       return Opacity(opacity: 0.6, child: list);
     }
 

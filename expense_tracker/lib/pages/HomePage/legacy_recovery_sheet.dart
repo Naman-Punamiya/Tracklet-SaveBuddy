@@ -45,8 +45,8 @@ class LegacyRecoveryFlow {
                   return Padding(
                     padding: AppSpacing.p24,
                     child: Text(
-                      "Unable to load unresolved records: ${snapshot.error}",
-                      style: const TextStyle(color: AppColors.expense),
+                      "Unable to load unresolved records. Please try again.",
+                      style: TextStyle(color: context.appExpense),
                     ),
                   );
                 }
@@ -56,8 +56,10 @@ class LegacyRecoveryFlow {
                   return const SizedBox.shrink();
                 }
 
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                return SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -122,8 +124,8 @@ class LegacyRecoveryFlow {
                                       ? Icons.arrow_downward_rounded
                                       : Icons.arrow_upward_rounded,
                                   iconColor: (e['credit'] == true || e['credit'] == 1)
-                                      ? AppColors.income
-                                      : AppColors.expense,
+                                      ? context.appIncome
+                                      : context.appExpense,
                                   title: e['description']?.toString().isNotEmpty == true
                                       ? e['description'].toString()
                                       : 'Transaction',
@@ -180,8 +182,8 @@ class LegacyRecoveryFlow {
                                 );
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
+                                backgroundColor: context.appButtonBg,
+                                foregroundColor: context.appOnPrimary,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: AppRadius.medium,
                                 ),
@@ -205,8 +207,8 @@ class LegacyRecoveryFlow {
                                 );
                               },
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.expense,
-                                side: const BorderSide(color: AppColors.expense),
+                                foregroundColor: context.appExpense,
+                                side: BorderSide(color: context.appExpense),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: AppRadius.medium,
                                 ),
@@ -232,6 +234,7 @@ class LegacyRecoveryFlow {
                         ],
                       ),
                     ],
+                  ),
                   ),
                 );
               },
@@ -277,8 +280,8 @@ class LegacyRecoveryFlow {
           ElevatedButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              backgroundColor: dialogCtx.appButtonBg,
+              foregroundColor: dialogCtx.appOnPrimary,
             ),
             child: const Text("Confirm Claim"),
           ),
@@ -320,8 +323,8 @@ class LegacyRecoveryFlow {
           ElevatedButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
+              backgroundColor: dialogCtx.appExpense,
+              foregroundColor: dialogCtx.appOnPrimary,
             ),
             child: const Text("Discard Permanently"),
           ),
@@ -459,7 +462,7 @@ class _DetailTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: iconColor ?? AppColors.primary),
+          Icon(icon, size: 18, color: iconColor ?? context.appPrimary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

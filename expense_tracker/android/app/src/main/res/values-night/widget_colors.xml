@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#1E293B</color>
-    <color name="widget_border">#334155</color>
-    <color name="widget_text_primary">#F8FAFC</color>
-    <color name="widget_text_secondary">#94A3B8</color>
-    <color name="widget_pill_bg">#173A32</color>
-    <color name="widget_pill_text">#34D399</color>
-    <color name="widget_btn_bg">#34D399</color>
-    <color name="widget_btn_text">#052E23</color>
-    <color name="widget_divider">#334155</color>
-    <color name="widget_income_text">#34D399</color>
-    <color name="widget_expense_text">#F87171</color>
-    <color name="widget_expense_border">#991B1B</color>
-    <color name="widget_script_text">#34D399</color>
+    <color name="widget_bg">#1B221E</color>
+    <color name="widget_border">#2B342E</color>
+    <color name="widget_text_primary">#EBECE6</color>
+    <color name="widget_text_secondary">#9AA29B</color>
+    <color name="widget_pill_bg">#1C2E24</color>
+    <color name="widget_pill_text">#67AD8B</color>
+    <color name="widget_btn_bg">#438164</color>
+    <color name="widget_btn_text">#FFFFFF</color>
+    <color name="widget_divider">#2B342E</color>
+    <color name="widget_income_text">#67AD8B</color>
+    <color name="widget_expense_text">#D47263</color>
+    <color name="widget_expense_border">#A86055</color>
+    <color name="widget_script_text">#67AD8B</color>
 </resources>

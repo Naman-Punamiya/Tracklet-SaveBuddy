@@ -83,11 +83,10 @@ class OnboardingWelcomeOverlay extends StatelessWidget {
                             style: TextButton.styleFrom(
                               foregroundColor: context.appTextSecondary,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 6,
+                                horizontal: 12,
+                                vertical: 10,
                               ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(48, 44),
                             ),
                             child: Text(
                               'Skip',
@@ -182,10 +181,8 @@ class OnboardingWelcomeOverlay extends StatelessWidget {
                           child: ElevatedButton(
                             onPressed: isBusy ? null : onGetStarted,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: accent,
-                              foregroundColor: isDark
-                                  ? const Color(0xFF052E23)
-                                  : Colors.white,
+                              backgroundColor: context.appButtonBg,
+                              foregroundColor: context.appOnPrimary,
                               elevation: 1,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -448,7 +445,10 @@ class _OnboardingSpotlightOverlayState extends State<OnboardingSpotlightOverlay>
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
 
-    return LayoutBuilder(
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final stackSize = constraints.biggest;
         if (_lastStackSize != stackSize) {
@@ -496,6 +496,7 @@ class _OnboardingSpotlightOverlayState extends State<OnboardingSpotlightOverlay>
           ],
         );
       },
+    ),
     );
   }
 
@@ -759,9 +760,8 @@ class _CoachmarkBubble extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: context.appTextSecondary,
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    minimumSize: const Size(48, 44),
                   ),
                   child: Text(
                     'Skip tour',
@@ -777,9 +777,8 @@ class _CoachmarkBubble extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: accent,
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    minimumSize: const Size(48, 44),
                   ),
                   child: Text(
                     'Got it',
@@ -1059,9 +1058,9 @@ class OnboardingCreateBookSheetOverlay extends StatelessWidget {
                             padding: const EdgeInsets.only(left: 4),
                             child: Text(
                               nameError!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
-                                color: AppColors.expense,
+                                color: context.appExpense,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1140,10 +1139,14 @@ class OnboardingCreateBookSheetOverlay extends StatelessWidget {
                           children: suggestions.map((idea) {
                             final selected = currentName.toLowerCase() ==
                                 idea.toLowerCase();
-                            return GestureDetector(
-                              onTap: isSaving
-                                  ? null
-                                  : () => onSelectSuggestion(idea),
+                            return Semantics(
+                              button: true,
+                              selected: selected,
+                              label: idea,
+                              child: GestureDetector(
+                                onTap: isSaving
+                                    ? null
+                                    : () => onSelectSuggestion(idea),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 160),
                                 padding: const EdgeInsets.symmetric(
@@ -1152,14 +1155,14 @@ class OnboardingCreateBookSheetOverlay extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   color: selected
-                                      ? accent
+                                      ? context.appButtonBg
                                       : (isDark
                                           ? AppColors.darkBackground
                                           : Colors.white),
                                   borderRadius: AppRadius.pill,
                                   border: Border.all(
                                     color:
-                                        selected ? accent : context.appBorder,
+                                        selected ? context.appButtonBg : context.appBorder,
                                   ),
                                 ),
                                 child: Text(
@@ -1170,12 +1173,11 @@ class OnboardingCreateBookSheetOverlay extends StatelessWidget {
                                         ? FontWeight.w600
                                         : FontWeight.w500,
                                     color: selected
-                                        ? (isDark
-                                            ? const Color(0xFF052E23)
-                                            : Colors.white)
+                                        ? context.appOnPrimary
                                         : context.appTextPrimary,
                                   ),
                                 ),
+                              ),
                               ),
                             );
                           }).toList(),
@@ -1184,10 +1186,10 @@ class OnboardingCreateBookSheetOverlay extends StatelessWidget {
                           const SizedBox(height: 12),
                           Text(
                             saveError!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.expense,
+                              color: context.appExpense,
                             ),
                           ),
                         ],
@@ -1198,10 +1200,8 @@ class OnboardingCreateBookSheetOverlay extends StatelessWidget {
                           child: ElevatedButton(
                             onPressed: isSaving ? null : onSubmit,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: accent,
-                              foregroundColor: isDark
-                                  ? const Color(0xFF052E23)
-                                  : Colors.white,
+                              backgroundColor: context.appButtonBg,
+                              foregroundColor: context.appOnPrimary,
                               elevation: 1,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -1209,9 +1209,7 @@ class OnboardingCreateBookSheetOverlay extends StatelessWidget {
                             ),
                             child: isSaving
                                 ? AppButtonLoading(
-                                    color: isDark
-                                        ? const Color(0xFF052E23)
-                                        : Colors.white,
+                                    color: context.appOnPrimary,
                                   )
                                 : const Text(
                                     'Create book',

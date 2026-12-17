@@ -1,7 +1,8 @@
 import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/services/currency_service.dart';
 import 'package:flutter/material.dart';
 
-class CustomSummaryCard extends StatefulWidget {
+class CustomSummaryCard extends StatelessWidget {
   final String title;
   final double amount;
   final IconData icon;
@@ -16,11 +17,6 @@ class CustomSummaryCard extends StatefulWidget {
   });
 
   @override
-  State<CustomSummaryCard> createState() => _CustomSummaryCardState();
-}
-
-class _CustomSummaryCardState extends State<CustomSummaryCard> {
-  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -33,7 +29,7 @@ class _CustomSummaryCardState extends State<CustomSummaryCard> {
             ? null
             : const [
                 BoxShadow(
-                  color: Color(0x0C000000), // ~5% opacity soft shadow
+                  color: Color(0x0C000000),
                   blurRadius: 12,
                   offset: Offset(0, 4),
                 ),
@@ -42,39 +38,45 @@ class _CustomSummaryCardState extends State<CustomSummaryCard> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: widget.color.withValues(alpha: isDark ? 0.2 : 0.12),
-              shape: BoxShape.circle,
+          ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: isDark ? 0.2 : 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 22),
             ),
-            child: Icon(widget.icon, color: widget.color, size: 22),
           ),
           const SizedBox(width: 12),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: isDark
-                      ? AppColors.textSecondaryDark
-                      : Colors.grey.shade600,
+          Flexible(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                "₹${widget.amount.toStringAsFixed(0)}",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppColors.textPrimaryDark : Colors.grey.shade900,
+                const SizedBox(height: 2),
+                Text(
+                  "${CurrencyService.symbol}${amount.toStringAsFixed(0)}",
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'package:expense_tracker/core/theme/app_dimensions.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_spacing.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
+import 'package:expense_tracker/services/currency_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -234,10 +235,10 @@ class InvestmentDialogs {
                     ),
                     style: AppTextTheme.bodyLargeFor(context),
                     decoration: InputDecoration(
-                      labelText: 'Invested Amount (₹)',
+                      labelText: 'Invested Amount (${CurrencyService.symbol})',
                       errorText: amountError,
                       prefixIcon: const Icon(
-                        Icons.currency_rupee_rounded,
+                        Icons.payments_outlined,
                         size: AppDimensions.icon20,
                       ),
                     ),
@@ -305,12 +306,8 @@ class InvestmentDialogs {
                   await onAdd(finalDescription, amount!);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.primaryAccent
-                      : AppColors.primary,
-                  foregroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF052E23)
-                      : AppColors.textWhite,
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                 ),
                 child: const Text("Add"),
@@ -420,10 +417,10 @@ class InvestmentDialogs {
                     ),
                     style: AppTextTheme.bodyLargeFor(context),
                     decoration: InputDecoration(
-                      labelText: 'Invested Amount (₹)',
+                      labelText: 'Invested Amount (${CurrencyService.symbol})',
                       errorText: amountError,
                       prefixIcon: const Icon(
-                        Icons.currency_rupee_rounded,
+                        Icons.payments_outlined,
                         size: AppDimensions.icon20,
                       ),
                     ),
@@ -489,12 +486,8 @@ class InvestmentDialogs {
                   await onUpdate(id, finalDescription, amount!);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.primaryAccent
-                      : AppColors.primary,
-                  foregroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF052E23)
-                      : AppColors.textWhite,
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                 ),
                 child: const Text("Save"),
@@ -551,45 +544,49 @@ class InvestmentDialogs {
               ),
               child: Column(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Category:",
-                        style: TextStyle(
-                          color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "Category:",
+                            style: TextStyle(
+                              color: context.appTextSecondary,
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                                color: isDark ? AppColors.textWhite : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        category,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                          color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                        ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "Invested Amount:",
+                            style: TextStyle(
+                              color: context.appTextSecondary,
+                            ),
+                          ),
+                          Text(
+                            CurrencyService.format(amount),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: isDark ? AppColors.textWhite : AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Invested Amount:",
-                        style: TextStyle(
-                          color: isDark ? AppColors.textMuted : AppColors.textSecondary,
-                        ),
-                      ),
-                      Text(
-                        currencyFormat.format(amount),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: isDark ? AppColors.textWhite : AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -610,13 +607,48 @@ class InvestmentDialogs {
             ),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(dialogContext);
-              onDelete();
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (confirmCtx) => AlertDialog(
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
+                  title: const Text(
+                    "Delete Investment?",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  content: Text(
+                    "Are you sure you want to delete '$displayName'?",
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(confirmCtx, false),
+                      child: Text(
+                        "Cancel",
+                        style: TextStyle(color: context.appTextSecondary),
+                      ),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(confirmCtx, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.expense,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.medium,
+                        ),
+                      ),
+                      child: const Text("Delete"),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                onDelete();
+              }
             },
-            child: const Text(
+            child: Text(
               "Delete",
-              style: TextStyle(color: AppColors.expense, fontWeight: FontWeight.bold),
+              style: TextStyle(color: context.appExpense, fontWeight: FontWeight.bold),
             ),
           ),
           TextButton(

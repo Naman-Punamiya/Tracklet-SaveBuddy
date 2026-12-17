@@ -39,14 +39,22 @@ abstract class AppTheme {
         secondary: AppColors.primaryLight,
         surface: AppColors.lightSurface,
         onPrimary: AppColors.textWhite,
+        onSurface: AppColors.textPrimary,
+        onSurfaceVariant: AppColors.textSecondary,
+        outline: AppColors.borderLight,
         error: AppColors.expense,
+        onError: AppColors.textWhite,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.lightBackground,
         surfaceTintColor: AppColors.lightBackground,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTextTheme.displayLarge,
+        titleTextStyle: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+          color: AppColors.textPrimary,
+        ),
         iconTheme: IconThemeData(color: AppColors.textPrimary),
         systemOverlayStyle: lightSystemUiOverlayStyle,
       ),
@@ -84,6 +92,14 @@ abstract class AppTheme {
       ),
       iconTheme: const IconThemeData(
         color: AppColors.textPrimary,
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.primary,
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.primary,
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.lightSurface,
@@ -146,11 +162,12 @@ abstract class AppTheme {
         primary: AppColors.primaryAccent,
         secondary: AppColors.primaryAccent,
         surface: AppColors.darkSurface,
-        onPrimary: Color(0xFF052E23),
+        onPrimary: AppColors.textWhite,
         onSurface: AppColors.textPrimaryDark,
         onSurfaceVariant: AppColors.textSecondaryDark,
         outline: AppColors.borderDark,
-        error: AppColors.expense,
+        error: AppColors.expenseDark,
+        onError: AppColors.textWhite,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkBackground,
@@ -219,11 +236,11 @@ abstract class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.darkSurface,
-        selectedColor: AppColors.primaryAccent,
-        secondarySelectedColor: AppColors.primaryAccent,
+        selectedColor: AppColors.primaryButtonDark,
+        secondarySelectedColor: AppColors.primaryButtonDark,
         deleteIconColor: AppColors.textPrimaryDark,
         labelStyle: const TextStyle(color: AppColors.textPrimaryDark),
-        secondaryLabelStyle: const TextStyle(color: Color(0xFF052E23)),
+        secondaryLabelStyle: const TextStyle(color: AppColors.textWhite),
         side: const BorderSide(color: AppColors.borderDark),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
       ),
@@ -251,12 +268,12 @@ abstract class AppTheme {
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
         selectedItemColor: AppColors.primaryAccent,
-        unselectedItemColor: AppColors.textMuted,
+        unselectedItemColor: AppColors.textSecondaryDark,
         elevation: 8,
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primaryAccent,
-        foregroundColor: const Color(0xFF052E23),
+        backgroundColor: AppColors.primaryButtonDark,
+        foregroundColor: AppColors.textWhite,
         elevation: 4,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.pill),
       ),
@@ -278,13 +295,13 @@ abstract class AppTheme {
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: AppRadius.medium,
-          borderSide: const BorderSide(color: AppColors.expense),
+          borderSide: const BorderSide(color: AppColors.expenseDark),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryAccent,
-          foregroundColor: const Color(0xFF052E23),
+          backgroundColor: AppColors.primaryButtonDark,
+          foregroundColor: AppColors.textWhite,
           elevation: 2,
           shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
           textStyle: AppTextTheme.buttonText,

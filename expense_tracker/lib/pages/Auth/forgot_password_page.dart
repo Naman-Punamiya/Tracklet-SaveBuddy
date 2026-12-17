@@ -27,6 +27,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   bool _isLoading = false;
   bool _submitted = false;
   String _infoMessage = '';
+  String? _emailError;
 
   @override
   void initState() {
@@ -46,20 +47,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     final emailRegex = RegExp(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$");
 
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Email cannot be empty"), backgroundColor: AppColors.expense),
-      );
+      setState(() => _emailError = "Email cannot be empty");
       return;
     }
     if (!emailRegex.hasMatch(email)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please enter a valid email address (e.g. user@example.com)"),
-          backgroundColor: AppColors.expense,
-        ),
-      );
+      setState(() => _emailError = "Please enter a valid email address (e.g. user@example.com)");
       return;
     }
+    setState(() => _emailError = null);
 
     setState(() => _isLoading = true);
     try {
@@ -91,6 +86,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             isDark ? AppColors.darkBackground : AppColors.lightSurface,
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Back',
           icon: Icon(
             Icons.arrow_back,
             color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
@@ -143,14 +139,16 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.check_circle, color: AppColors.income),
-                          SizedBox(width: 8),
+                          Icon(Icons.check_circle, color: context.appIncome),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Check your email',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                              style: AppTextTheme.bodyLargeFor(context).copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -192,6 +190,15 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                   hintText: 'Email',
                   icon: Icons.email_outlined,
                   isPassword: false,
+                  errorText: _emailError,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.email],
+                  onChanged: (_) {
+                    if (_emailError != null) {
+                      setState(() => _emailError = null);
+                    }
+                  },
+                  onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: AppSpacing.xLarge),
                 SizedBox(
@@ -199,15 +206,15 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
-                      foregroundColor: AppColors.textWhite,
+                      backgroundColor: context.appButtonBg,
+                      disabledBackgroundColor: context.appButtonBg.withValues(alpha: 0.6),
+                      foregroundColor: context.appOnPrimary,
                       elevation: 2,
                       shadowColor: AppColors.shadowPrimary,
                       shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
                     ),
                     child: _isLoading
-                        ? const AppButtonLoading()
+                        ? AppButtonLoading(color: context.appOnPrimary)
                         : const Text(
                             'Send reset instructions',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),

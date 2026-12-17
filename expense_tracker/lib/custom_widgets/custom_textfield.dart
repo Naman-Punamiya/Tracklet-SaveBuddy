@@ -10,6 +10,13 @@ class CustomTextfield extends StatefulWidget {
   final String hintText;
   final IconData icon;
   final bool isPassword;
+  final String? errorText;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final Iterable<String>? autofillHints;
+  final FocusNode? focusNode;
+  final TextInputType? keyboardType;
 
   const CustomTextfield({
     super.key,
@@ -17,6 +24,13 @@ class CustomTextfield extends StatefulWidget {
     required this.hintText,
     required this.icon,
     required this.isPassword,
+    this.errorText,
+    this.textInputAction,
+    this.onChanged,
+    this.onSubmitted,
+    this.autofillHints,
+    this.focusNode,
+    this.keyboardType,
   });
 
   @override
@@ -37,64 +51,98 @@ class _CustomTextfieldState extends State<CustomTextfield> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final iconColor =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-    TextInputType keyboardType = TextInputType.text;
-    if (widget.isPassword) {
-      keyboardType = TextInputType.visiblePassword;
-    } else if (widget.hintText.toLowerCase().contains('email')) {
-      keyboardType = TextInputType.emailAddress;
+    TextInputType effectiveKeyboardType =
+        widget.keyboardType ?? TextInputType.text;
+    if (widget.keyboardType == null) {
+      if (widget.isPassword) {
+        effectiveKeyboardType = TextInputType.visiblePassword;
+      } else if (widget.hintText.toLowerCase().contains('email')) {
+        effectiveKeyboardType = TextInputType.emailAddress;
+      }
     }
 
-    return TextField(
-      controller: widget.textEditingController,
-      obscureText: widget.isPassword ? _obscureText : false,
-      keyboardType: keyboardType,
-      style: AppTextTheme.bodyLarge.copyWith(
-        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-      ),
-      cursorColor: isDark ? AppColors.primaryAccent : AppColors.primary,
-      decoration: InputDecoration(
-        hintText: widget.hintText,
-        hintStyle: AppTextTheme.bodyMedium.copyWith(
-          color: AppColors.textMuted,
+    return Semantics(
+      textField: true,
+      label: widget.hintText,
+      child: TextField(
+        controller: widget.textEditingController,
+        focusNode: widget.focusNode,
+        obscureText: widget.isPassword ? _obscureText : false,
+        keyboardType: effectiveKeyboardType,
+        textInputAction: widget.textInputAction,
+        autofillHints: widget.autofillHints,
+        onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
+        style: AppTextTheme.bodyLarge.copyWith(
+          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
         ),
-        filled: true,
-        fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        prefixIcon: Container(
-          margin: const EdgeInsets.only(left: AppSpacing.medium, right: AppSpacing.xSmall),
-          child: Icon(widget.icon, color: iconColor, size: AppDimensions.icon22),
-        ),
-        suffixIcon: widget.isPassword
-            ? IconButton(
-                icon: Icon(
-                  _obscureText
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  color: iconColor,
-                  size: AppDimensions.icon22,
-                ),
-                onPressed: () {
-                  setState(() {
-                    _obscureText = !_obscureText;
-                  });
-                },
-              )
-            : null,
-        contentPadding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.medium,
-          horizontal: AppSpacing.medium,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: AppRadius.medium,
-          borderSide: BorderSide(
-            color: isDark ? AppColors.borderDark : AppColors.borderLight,
-            width: 1,
+        cursorColor: isDark ? AppColors.primaryAccent : AppColors.primary,
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          errorText: widget.errorText,
+          errorMaxLines: 2,
+          hintStyle: AppTextTheme.bodyMedium.copyWith(
+            color: context.appTextMuted,
           ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: AppRadius.medium,
-          borderSide: BorderSide(
-            color: isDark ? AppColors.primaryAccent : AppColors.primary,
-            width: 1.5,
+          filled: true,
+          fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+          prefixIcon: ExcludeSemantics(
+            child: Container(
+              margin: const EdgeInsets.only(
+                  left: AppSpacing.medium, right: AppSpacing.xSmall),
+              child: Icon(widget.icon,
+                  color: iconColor, size: AppDimensions.icon22),
+            ),
+          ),
+          suffixIcon: widget.isPassword
+              ? IconButton(
+                  tooltip:
+                      _obscureText ? 'Show password' : 'Hide password',
+                  icon: Icon(
+                    _obscureText
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: iconColor,
+                    size: AppDimensions.icon22,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _obscureText = !_obscureText;
+                    });
+                  },
+                )
+              : null,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.medium,
+            horizontal: AppSpacing.medium,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: AppRadius.medium,
+            borderSide: BorderSide(
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              width: 1,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: AppRadius.medium,
+            borderSide: BorderSide(
+              color: isDark ? AppColors.primaryAccent : AppColors.primary,
+              width: 1.5,
+            ),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: AppRadius.medium,
+            borderSide: BorderSide(
+              color: context.appExpense,
+              width: 1,
+            ),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: AppRadius.medium,
+            borderSide: BorderSide(
+              color: context.appExpense,
+              width: 1.5,
+            ),
           ),
         ),
       ),

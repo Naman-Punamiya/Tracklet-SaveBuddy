@@ -210,19 +210,15 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await deleteBook(item['id'].toString());
-              hasChanges = true;
-              await _reloadBooks();
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Book deleted."),
-                  duration: Duration(seconds: 2),
-                  backgroundColor: AppColors.expense,
-                ),
-              );
+              await _confirmAndDeleteBook(item);
             },
-            child: const Text("Delete", style: TextStyle(color: AppColors.expense, fontWeight: FontWeight.bold)),
+            child: Text(
+              "Delete",
+              style: TextStyle(
+                color: context.appExpense,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
           TextButton(
             onPressed: () {
@@ -238,7 +234,7 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFFBF9F5);
+    final bgColor = isDark ? AppColors.darkBackground : const Color(0xFFFBF9F5);
 
     return PopScope(
       canPop: false,
@@ -252,6 +248,55 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
         body: SafeArea(
           child: buildBody(),
         ),
+      ),
+    );
+  }
+
+  Future<void> _confirmAndDeleteBook(Map<String, dynamic> item) async {
+    final String bookName = item['name']?.toString() ?? 'this book';
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
+        title: const Text(
+          "Delete Book Forever?",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          "Are you sure you want to permanently delete '$bookName' and all its entries? This cannot be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(confirmCtx, false),
+            child: Text(
+              "Cancel",
+              style: TextStyle(color: context.appTextSecondary),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(confirmCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.expense,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.medium,
+              ),
+            ),
+            child: const Text("Delete Forever"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await deleteBook(item['id'].toString());
+    hasChanges = true;
+    await _reloadBooks();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Book deleted."),
+        duration: Duration(seconds: 2),
+        backgroundColor: AppColors.expense,
       ),
     );
   }
@@ -295,32 +340,41 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            GestureDetector(
-              onTap: () => Navigator.pop(context, hasChanges),
-              behavior: HitTestBehavior.opaque,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(
-                    Icons.chevron_left_rounded,
-                    size: 24,
-                    color: AppColors.primary,
+            Semantics(
+              button: true,
+              label: 'Back to Books',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => Navigator.pop(context, hasChanges),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.chevron_left_rounded,
+                        size: 24,
+                        color: context.appPrimary,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        "Books",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: context.appPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: 2),
-                  Text(
-                    "Books",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             // Test compatibility widget
-            const Offstage(
-              child: Text("Archived Books"),
+            const ExcludeSemantics(
+              child: Offstage(
+                child: Text("Archived Books"),
+              ),
             ),
           ],
         ),
@@ -333,7 +387,7 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
           style: GoogleFonts.caveat(
             fontSize: 22,
             fontStyle: FontStyle.italic,
-            color: AppColors.primary,
+            color: context.appPrimary,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -351,14 +405,14 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
           "Archived books are hidden from your totals. Restore one to use it again.",
           style: TextStyle(
             fontSize: 14,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
           ),
         ),
 
         const SizedBox(height: 16),
         Divider(
           height: 1,
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+          color: isDark ? AppColors.borderDark : const Color(0xFFE5DFD5),
         ),
         const SizedBox(height: 16),
 
@@ -381,21 +435,23 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
         ] else ...[
           // Search Pill
           Container(
-            height: 44,
+            constraints: const BoxConstraints(minHeight: 46),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              color: isDark ? AppColors.darkCard : Colors.white,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+                color: isDark ? AppColors.borderDark : const Color(0xFFE5DFD5),
               ),
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: context.appTextMuted,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -409,13 +465,26 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
                     decoration: InputDecoration(
                       hintText: "Search archived books...",
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
                       hintStyle: TextStyle(
                         fontSize: 14,
-                        color: isDark ? const Color(0xFF64748B) : const Color(0xFFA8A29E),
+                        color: context.appTextMuted,
                       ),
                     ),
                   ),
                 ),
+                if (searchController.text.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.clear_rounded, size: 18),
+                    tooltip: 'Clear search',
+                    color: context.appTextMuted,
+                    onPressed: () {
+                      searchController.clear();
+                      filterBooks('');
+                    },
+                  ),
               ],
             ),
           ),
@@ -424,11 +493,11 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
           // Section Label: ARCHIVED · 2
           Text(
             "ARCHIVED · ${filteredBooks.length}",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 1.0,
-              color: Color(0xFF78716C),
+              color: isDark ? AppColors.textSecondaryDark : AppColors.textMutedLight,
             ),
           ),
           const SizedBox(height: 12),
@@ -460,10 +529,10 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE5DFD5),
+          color: isDark ? AppColors.borderDark : const Color(0xFFE5DFD5),
         ),
       ),
       child: Material(
@@ -506,27 +575,30 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
                 ),
                 const SizedBox(height: 4),
 
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (bookSubtitle.isNotEmpty) ...[
                       Text(
                         bookSubtitle.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.5,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                          color: isDark ? AppColors.textSecondaryDark : AppColors.textMutedLight,
                         ),
                       ),
-                      const SizedBox(width: 8),
                       Text(
                         "·",
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                          color: isDark ? AppColors.textSecondaryDark : AppColors.textMutedLight,
                         ),
                       ),
-                      const SizedBox(width: 8),
                     ],
                     Text(
                       "$itemsCount ITEMS",
@@ -534,15 +606,14 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.5,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                        color: isDark ? AppColors.textSecondaryDark : AppColors.textMutedLight,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Text(
                       "· Archived $dateStr",
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+                        color: isDark ? AppColors.textSecondaryDark : AppColors.textMutedLight,
                       ),
                     ),
                   ],
@@ -550,7 +621,9 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
                 const SizedBox(height: 14),
 
                 // Action buttons: Restore book | Delete forever
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton(
                       onPressed: () async {
@@ -566,36 +639,25 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
                         );
                       },
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.primary, width: 1.5),
+                        foregroundColor: context.appPrimary,
+                        side: BorderSide(color: context.appPrimary, width: 1.5),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        minimumSize: const Size(48, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       ),
                       child: const Text(
                         "Restore book",
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     TextButton(
-                      onPressed: () async {
-                        await deleteBook(item['id'].toString());
-                        hasChanges = true;
-                        await _reloadBooks();
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text("Book deleted."),
-                            duration: Duration(seconds: 2),
-                            backgroundColor: AppColors.expense,
-                          ),
-                        );
-                      },
+                      onPressed: () => _confirmAndDeleteBook(item),
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.expense,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        foregroundColor: context.appExpense,
+                        minimumSize: const Size(48, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       child: const Text(
                         "Delete forever",

@@ -46,8 +46,8 @@ class GuestMigrationFlow {
                   return Padding(
                     padding: AppSpacing.p24,
                     child: Text(
-                      "Unable to load guest records: ${snapshot.error}",
-                      style: const TextStyle(color: AppColors.expense),
+                      "Unable to load guest records. Please try again.",
+                      style: TextStyle(color: context.appExpense),
                     ),
                   );
                 }
@@ -56,8 +56,10 @@ class GuestMigrationFlow {
                 if (preview == null) return const SizedBox.shrink();
                 final s = preview.summary;
 
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                return SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -123,8 +125,8 @@ class GuestMigrationFlow {
                                       : Icons.arrow_upward_rounded,
                                   iconColor:
                                       (e['credit'] == true || e['credit'] == 1)
-                                          ? AppColors.income
-                                          : AppColors.expense,
+                                          ? context.appIncome
+                                          : context.appExpense,
                                   title: e['description']?.toString().isNotEmpty ==
                                           true
                                       ? e['description'].toString()
@@ -170,8 +172,8 @@ class GuestMigrationFlow {
                                     }
                                   : null,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
+                                backgroundColor: context.appButtonBg,
+                                foregroundColor: context.appOnPrimary,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: AppRadius.medium,
                                 ),
@@ -212,7 +214,7 @@ class GuestMigrationFlow {
                                     }
                                   : null,
                               style: TextButton.styleFrom(
-                                foregroundColor: AppColors.expense,
+                                foregroundColor: context.appExpense,
                               ),
                               child: const Text("Discard Local Guest Data"),
                             ),
@@ -220,6 +222,7 @@ class GuestMigrationFlow {
                         ],
                       ),
                     ],
+                  ),
                   ),
                 );
               },
@@ -253,8 +256,8 @@ class GuestMigrationFlow {
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
+              backgroundColor: ctx.appExpense,
+              foregroundColor: ctx.appOnPrimary,
             ),
             child: const Text("Discard Local Copy"),
           ),
@@ -289,8 +292,8 @@ class GuestMigrationFlow {
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
+              backgroundColor: ctx.appExpense,
+              foregroundColor: ctx.appOnPrimary,
             ),
             child: const Text("Create Fresh Copies & Migrate"),
           ),
@@ -400,7 +403,7 @@ class GuestMigrationFlow {
                         for (final a in anomalies)
                           _ItemTile(
                             icon: Icons.warning_amber_rounded,
-                            iconColor: AppColors.warning,
+                            iconColor: context.appWarning,
                             title:
                                 "${a.entityType.wireName} (${a.expectedName ?? a.currentClientId})",
                             subtitle: a.conflictReason ??
@@ -427,8 +430,8 @@ class GuestMigrationFlow {
                       await onRetryMigration();
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: context.appButtonBg,
+                      foregroundColor: context.appOnPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: AppRadius.medium,
                       ),
@@ -538,8 +541,8 @@ class _ConflictCard extends StatelessWidget {
               ElevatedButton(
                 onPressed: onKeepBoth,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: context.appButtonBg,
+                  foregroundColor: context.appOnPrimary,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
                 child: const Text("Keep Both"),
@@ -570,8 +573,8 @@ class _ConflictCard extends StatelessWidget {
                         ElevatedButton(
                           onPressed: () => Navigator.of(dCtx).pop(true),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.expense,
-                            foregroundColor: Colors.white,
+                            backgroundColor: dCtx.appExpense,
+                            foregroundColor: dCtx.appOnPrimary,
                           ),
                           child: const Text("Discard Local Copy"),
                         ),
@@ -582,7 +585,7 @@ class _ConflictCard extends StatelessWidget {
                     await onDiscard();
                   }
                 },
-                style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+                style: TextButton.styleFrom(foregroundColor: context.appExpense),
                 child: const Text("Discard Local Copy"),
               ),
             ],
@@ -603,7 +606,7 @@ class _PreviewSummaryBox extends StatelessWidget {
       padding: AppSpacing.p12,
       decoration: BoxDecoration(
         borderRadius: AppRadius.medium,
-        color: AppColors.primary.withValues(alpha: 0.08),
+        color: context.appPrimary.withValues(alpha: 0.08),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
