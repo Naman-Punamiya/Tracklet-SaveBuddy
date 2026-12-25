@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80dp"
+    android:height="80dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Segment 1: Sage mint -->
+    <path
+        android:pathData="M 50,16 A 34,34 0 0,1 60.5,82.3"
+        android:strokeWidth="18"
+        android:strokeColor="#5EA080"
+        android:fillColor="@android:color/transparent" />
+    <!-- Segment 2: Pale sage gray -->
+    <path
+        android:pathData="M 60.5,82.3 A 34,34 0 0,1 16.3,54.1"
+        android:strokeWidth="18"
+        android:strokeColor="#A5B2A3"
+        android:fillColor="@android:color/transparent" />
+    <!-- Segment 3: Warm ochre -->
+    <path
+        android:pathData="M 16.3,54.1 A 34,34 0 0,1 26.8,25.1"
+        android:strokeWidth="18"
+        android:strokeColor="#BFA065"
+        android:fillColor="@android:color/transparent" />
+    <!-- Segment 4: Deep olive gray -->
+    <path
+        android:pathData="M 26.8,25.1 A 34,34 0 0,1 50,16"
+        android:strokeWidth="18"
+        android:strokeColor="#3C453E"
+        android:fillColor="@android:color/transparent" />
+</vector>

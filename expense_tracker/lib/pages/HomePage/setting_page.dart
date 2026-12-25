@@ -12,6 +12,7 @@ import 'package:expense_tracker/pages/Auth/welcome_page.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/category_page.dart';
 import 'package:expense_tracker/pages/HomePage/guest_migration_sheet.dart';
 import 'package:expense_tracker/pages/HomePage/setting_dialogs.dart';
+import 'package:expense_tracker/pages/HomePage/widget_picker_page.dart';
 import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
@@ -349,6 +350,17 @@ class _SettingPageState extends State<SettingPage> {
 
   void _showAboutDialog() {
     SettingDialogs.showAboutDialog(context);
+  }
+
+  void _openWidgetPicker() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => WidgetPickerPage(
+          defaultBookName: _widgetDefaultBookName,
+          onChangeDefaultBook: _showWidgetBookPicker,
+        ),
+      ),
+    );
   }
 
   void _showLogoutDialog() {
@@ -691,15 +703,15 @@ class _SettingPageState extends State<SettingPage> {
                   ),
                   const SizedBox(height: 10),
 
-                  // 6b. Home Screen Widget Default Book
+                  // 6b. Home Screen Widgets Picker & Default Book
                   _buildNotebookTile(
                     isDark: isDark,
                     icon: Icons.widgets_outlined,
-                    title: "Home Screen Widget",
+                    title: "Home Screen Widgets",
                     subtitle: _widgetDefaultBookName.isNotEmpty
-                        ? "Default book: $_widgetDefaultBookName"
-                        : "Choose default book",
-                    onTap: _showWidgetBookPicker,
+                        ? "5 widgets · Default: $_widgetDefaultBookName"
+                        : "5 widgets · Tap to preview & add",
+                    onTap: _openWidgetPicker,
                   ),
                   const SizedBox(height: 10),
 

@@ -25,6 +25,10 @@ abstract class HomeWidgetAdapter {
   Future<List<int>> getInstalledWidgetIds();
   Future<void> openMainApp();
   Future<void> closePopup();
+  Future<bool> requestPinWidget({
+    String? androidName,
+    String? qualifiedAndroidName,
+  });
 }
 
 class DefaultHomeWidgetAdapter implements HomeWidgetAdapter {
@@ -114,6 +118,22 @@ class DefaultHomeWidgetAdapter implements HomeWidgetAdapter {
     try {
       await _channel.invokeMethod<bool>('closePopup');
     } catch (_) {}
+  }
+
+  @override
+  Future<bool> requestPinWidget({
+    String? androidName,
+    String? qualifiedAndroidName,
+  }) async {
+    try {
+      final result = await _channel.invokeMethod<bool>('requestPinWidget', {
+        'android': androidName,
+        'qualifiedAndroidName': qualifiedAndroidName,
+      });
+      return result ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 }
 
@@ -798,5 +818,11 @@ class HomeWidgetService {
       debugPrint('HomeWidgetService._performRefresh error: $e');
       return false;
     }
+  }
+
+  Future<bool> requestPinWidget(String qualifiedAndroidName) {
+    return _adapter.requestPinWidget(
+      qualifiedAndroidName: qualifiedAndroidName,
+    );
   }
 }

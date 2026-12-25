@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card_bg"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:gravity="center_horizontal">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Spent this month"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="12sp"
+        android:maxLines="1" />
+
+    <ImageView
+        android:layout_width="118dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="2dp"
+        android:src="@drawable/widget_preview_donut"
+        android:scaleType="fitCenter"
+        android:contentDescription="Monthly spending breakdown" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="serif"
+        android:gravity="center"
+        android:text="₹23,600"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="26sp"
+        android:textStyle="bold"
+        android:maxLines="1" />
+
+</LinearLayout>

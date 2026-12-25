@@ -354,7 +354,7 @@ internal object QuickExpenseWidgetSupport {
         val sizePx = 220
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val strokeWidth = 34f
+        val strokeWidth = 42f
         val pad = strokeWidth / 2f + 6f
         val rect = RectF(pad, pad, sizePx - pad, sizePx - pad)
 

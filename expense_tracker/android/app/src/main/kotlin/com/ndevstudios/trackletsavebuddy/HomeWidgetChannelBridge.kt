@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -119,6 +120,33 @@ internal class HomeWidgetChannelBridge(
                 "closePopup" -> {
                     onClosePopupRequested?.invoke()
                     result.success(true)
+                }
+
+                "requestPinWidget" -> {
+                    val qualifiedName = call.argument<String>("qualifiedAndroidName")
+                    val androidName = call.argument<String>("android")
+                    val targetName = qualifiedName
+                        ?: androidName?.let { "${context.packageName}.$it" }
+                    if (targetName.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "Missing widget provider name", null)
+                        return@setMethodCallHandler
+                    }
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val clazz = Class.forName(targetName)
+                        val component = ComponentName(context, clazz)
+                        val manager = AppWidgetManager.getInstance(context)
+                        if (manager.isRequestPinAppWidgetSupported) {
+                            result.success(manager.requestPinAppWidget(component, null, null))
+                        } else {
+                            result.success(false)
+                        }
+                    } catch (e: Exception) {
+                        result.error("WIDGET_PIN_ERROR", e.localizedMessage, null)
+                    }
                 }
 
                 else -> result.notImplemented()

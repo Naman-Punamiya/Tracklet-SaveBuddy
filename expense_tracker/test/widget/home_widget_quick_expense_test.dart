@@ -52,6 +52,13 @@ class _FakeHomeWidgetAdapter implements HomeWidgetAdapter {
   }
 
   @override
+  Future<bool> requestPinWidget({
+    String? androidName,
+    String? qualifiedAndroidName,
+  }) async =>
+      true;
+
+  @override
   Future<bool?> updateWidget({
     String? androidName,
     String? qualifiedAndroidName,
