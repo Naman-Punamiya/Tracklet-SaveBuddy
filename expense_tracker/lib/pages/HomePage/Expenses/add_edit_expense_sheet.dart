@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
+import 'package:expense_tracker/custom_widgets/animated_save_button.dart';
+import 'package:expense_tracker/custom_widgets/income_expense_toggle.dart';
 import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/pages/Onboarding/onboarding_overlay.dart';
 import 'package:expense_tracker/repositories/repository.dart';
@@ -80,6 +82,11 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
   String? _selectedCategoryName;
   DateTime _selectedDateTime = DateTime.now();
   bool _isSaving = false;
+  bool _lastCanSave = false;
+  final GlobalKey<AnimatedSaveButtonState> _saveButtonKey =
+      GlobalKey<AnimatedSaveButtonState>();
+  final GlobalKey<AnimatedSaveButtonState> _bottomSaveButtonKey =
+      GlobalKey<AnimatedSaveButtonState>();
 
   List<Map<String, dynamic>> _incomeCategories = [];
   List<dynamic> _expenseCategories = [];
@@ -143,7 +150,15 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
         _hiddenDescController.text = _noteController.text;
       }
       if (_validationError != null && _noteController.text.trim().isNotEmpty) {
-        setState(() => _validationError = null);
+        setState(() {
+          _validationError = null;
+          _lastCanSave = _isFormValid;
+        });
+      } else {
+        final canSave = _isFormValid;
+        if (canSave != _lastCanSave) {
+          setState(() => _lastCanSave = canSave);
+        }
       }
     });
     _hiddenDescController.addListener(() {
@@ -257,6 +272,7 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
     if (_expenseCategories.isEmpty) {
       unawaited(_loadFallbackCategoriesIfNeeded());
     }
+    _lastCanSave = _isFormValid;
   }
 
   Future<void> _loadFallbackCategoriesIfNeeded() async {
@@ -594,38 +610,50 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
     });
   }
 
-  bool _validate() {
+  String? _firstValidationError() {
     final desc = _noteController.text.trim();
     if (desc.isEmpty) {
-      _showError("Please enter a description");
-      return false;
+      return "Please enter a description";
     }
 
     final amt = double.tryParse(_amountString);
     if (amt == null) {
-      _showError("Please enter a valid amount");
-      return false;
+      return "Please enter a valid amount";
     }
 
     if (amt <= 0) {
-      _showError("Amount must be greater than 0");
-      return false;
+      return "Amount must be greater than 0";
     }
 
     final categoriesToCheck = _isCredit ? _incomeCategories : _expenseCategories;
-    if (_selectedCategoryId == null && _selectedCategoryName == null && categoriesToCheck.isNotEmpty) {
-      _showError("Please select a category");
-      return false;
+    if (_selectedCategoryId == null &&
+        _selectedCategoryName == null &&
+        categoriesToCheck.isNotEmpty) {
+      return "Please select a category";
     }
 
+    return null;
+  }
+
+  bool get _isFormValid => _firstValidationError() == null;
+
+  bool _validate() {
+    final error = _firstValidationError();
+    if (error != null) {
+      _showError(error);
+      return false;
+    }
     return true;
   }
 
-  Future<void> _save() async {
-    if (_isSaving) return;
+  bool _prepareSave() {
+    if (_isSaving) return false;
     FocusScope.of(context).unfocus();
+    return _validate();
+  }
 
-    if (!_validate()) return;
+  Future<bool> _save() async {
+    if (_isSaving) return false;
 
     setState(() => _isSaving = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -652,7 +680,7 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
           _selectedCategoryId,
           widget.basicAuth,
         );
-        if (!mounted) return;
+        if (!mounted) return true;
         Navigator.pop(context);
         widget.onExpenseSaved();
         messenger.showSnackBar(
@@ -662,6 +690,7 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
             behavior: SnackBarBehavior.floating,
           ),
         );
+        return true;
       } else {
         final savedId = await _expenseRepo.addExpenseReturningId(
           _noteController.text.trim(),
@@ -691,7 +720,7 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
             'category_name': _selectedCategoryName ?? 'Uncategorized',
           };
         }
-        if (!mounted) return;
+        if (!mounted) return true;
         final onboardingScope = widget.onboardingOwnerScope;
         if (onboardingScope != null && onboardingScope.isNotEmpty) {
           await (widget.onboardingService ?? OnboardingService.instance)
@@ -703,7 +732,7 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
           );
           widget.onOnboardingCompleted?.call();
         }
-        if (!mounted) return;
+        if (!mounted) return true;
         Navigator.pop(context);
         widget.onExpenseSaved();
         if (savedRow != null) {
@@ -716,10 +745,12 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
             behavior: SnackBarBehavior.floating,
           ),
         );
+        return true;
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       _showError(widget.isEdit ? "Failed to update expense" : "Failed to add expense");
+      return false;
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -754,6 +785,7 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
 
   @override
   Widget build(BuildContext context) {
+    _lastCanSave = _isFormValid;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? AppColors.darkBackground : const Color(0xFFFBF9F5);
 
@@ -897,34 +929,21 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
                         const SizedBox(height: 10),
 
                         // Primary Bottom Action Button ("Save entry")
-                        SizedBox(
-                          width: double.infinity,
+                        AnimatedSaveButton(
+                          key: _bottomSaveButtonKey,
+                          enabled: _isFormValid,
+                          label: widget.isEdit ? "Update entry" : "Save entry",
                           height: 50,
-                          child: ElevatedButton(
-                            onPressed: _isSaving ? null : _save,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: context.appButtonBg,
-                              foregroundColor: context.appOnPrimary,
-                              elevation: 1,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: _isSaving
-                                ? AppButtonLoading(
-                                    color: context.appOnPrimary,
-                                  )
-                                : Text(
-                                    widget.isEdit
-                                        ? "Update entry"
-                                        : "Save entry",
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.2,
-                                    ),
-                                  ),
-                          ),
+                          idleBorderRadius: 14,
+                          elevation: 1,
+                          backgroundColor: _isCredit
+                              ? (isDark
+                                  ? AppColors.primaryButtonDark
+                                  : AppColors.income)
+                              : AppColors.expense,
+                          foregroundColor: Colors.white,
+                          onValidate: _prepareSave,
+                          onSave: _save,
                         ),
 
                         const SizedBox(height: 12),
@@ -1068,34 +1087,37 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 8.0),
-                    child: _isSaving
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: context.appPrimary,
-                            ),
-                          )
-                        : Text(
-                            "Save",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: context.appPrimary,
-                            ),
-                          ),
+                  AnimatedSaveButton(
+                    key: _saveButtonKey,
+                    enabled: _isFormValid,
+                    label: 'Save',
+                    height: 36,
+                    idleWidth: 68,
+                    idleBorderRadius: 999,
+                    elevation: 0,
+                    backgroundColor: _isCredit
+                        ? (isDark
+                            ? AppColors.primaryButtonDark
+                            : AppColors.income)
+                        : AppColors.expense,
+                    foregroundColor: Colors.white,
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    onValidate: _prepareSave,
+                    onSave: _save,
                   ),
                   ExcludeSemantics(
                     child: Opacity(
                       opacity: 0.0,
                       child: SizedBox(
-                        width: 60,
+                        width: 68,
                         height: 44,
                         child: ElevatedButton(
-                          onPressed: _isSaving ? null : _save,
+                          onPressed: (!_isFormValid || _isSaving)
+                              ? null
+                              : () => _saveButtonKey.currentState?.triggerSave(),
                           child: Text(widget.isEdit ? "Update expense" : "Save expense"),
                         ),
                       ),
@@ -1113,122 +1135,48 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
   // ---------------------------------------------------------------------------
   // 2. Toggle Pill: [ Expense | Income ]
   // ---------------------------------------------------------------------------
-  Widget _buildTogglePill(bool isDark) {
-    final accent = context.appButtonBg;
-    final onAccent = context.appOnPrimary;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 200, maxWidth: 260),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : const Color(0xFFEDE8DF),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          children: [
-            // Expense
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: !_isCredit,
-                label: 'Expense',
-                child: GestureDetector(
-                  onTap: () {
-                    if (_isCredit) {
-                      setState(() {
-                        _isCredit = false;
-                        if (_isIncomeCategory(_selectedCategoryName)) {
-                          _lastIncomeCategoryId = _selectedCategoryId;
-                          _lastIncomeCategoryName = _selectedCategoryName;
-                        }
-                        if (_lastExpenseCategoryId != null && _lastExpenseCategoryName != null) {
-                          _selectedCategoryId = _lastExpenseCategoryId;
-                          _selectedCategoryName = _lastExpenseCategoryName;
-                        } else if (_expenseCategories.isNotEmpty) {
-                          _selectedCategoryId = _expenseCategories.first['id'].toString();
-                          _selectedCategoryName = _expenseCategories.first['name'].toString();
-                        }
-                      });
-                    }
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      color: !_isCredit ? accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      "Expense",
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: !_isCredit ? FontWeight.bold : FontWeight.w500,
-                        color: !_isCredit
-                            ? onAccent
-                            : (isDark ? AppColors.textSecondaryDark : const Color(0xFF4B5563)),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+  void _handleModeChanged(bool isCredit) {
+    if (_isCredit == isCredit) return;
+    if (!isCredit) {
+      setState(() {
+        _isCredit = false;
+        if (_isIncomeCategory(_selectedCategoryName)) {
+          _lastIncomeCategoryId = _selectedCategoryId;
+          _lastIncomeCategoryName = _selectedCategoryName;
+        }
+        if (_lastExpenseCategoryId != null && _lastExpenseCategoryName != null) {
+          _selectedCategoryId = _lastExpenseCategoryId;
+          _selectedCategoryName = _lastExpenseCategoryName;
+        } else if (_expenseCategories.isNotEmpty) {
+          _selectedCategoryId = _expenseCategories.first['id'].toString();
+          _selectedCategoryName = _expenseCategories.first['name'].toString();
+        }
+      });
+    } else {
+      setState(() {
+        _isCredit = true;
+        if (!_isIncomeCategory(_selectedCategoryName)) {
+          _lastExpenseCategoryId = _selectedCategoryId;
+          _lastExpenseCategoryName = _selectedCategoryName;
+        }
+        if (_lastIncomeCategoryId != null && _lastIncomeCategoryName != null) {
+          _selectedCategoryId = _lastIncomeCategoryId;
+          _selectedCategoryName = _lastIncomeCategoryName;
+        } else if (_incomeCategories.isNotEmpty) {
+          _selectedCategoryId = _incomeCategories.first['id']?.toString();
+          _selectedCategoryName = _incomeCategories.first['name'].toString();
+        } else {
+          _selectedCategoryName = "Cash";
+        }
+      });
+      _resolveIncomeCategoriesInDb();
+    }
+  }
 
-            // Income
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: _isCredit,
-                label: 'Income',
-                child: GestureDetector(
-                  onTap: () {
-                    if (!_isCredit) {
-                      setState(() {
-                        _isCredit = true;
-                        if (!_isIncomeCategory(_selectedCategoryName)) {
-                          _lastExpenseCategoryId = _selectedCategoryId;
-                          _lastExpenseCategoryName = _selectedCategoryName;
-                        }
-                        if (_lastIncomeCategoryId != null && _lastIncomeCategoryName != null) {
-                          _selectedCategoryId = _lastIncomeCategoryId;
-                          _selectedCategoryName = _lastIncomeCategoryName;
-                        } else if (_incomeCategories.isNotEmpty) {
-                          _selectedCategoryId = _incomeCategories.first['id']?.toString();
-                          _selectedCategoryName = _incomeCategories.first['name'].toString();
-                        } else {
-                          _selectedCategoryName = "Cash";
-                        }
-                      });
-                      _resolveIncomeCategoriesInDb();
-                    }
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      color: _isCredit ? accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      "Income",
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: _isCredit ? FontWeight.bold : FontWeight.w500,
-                        color: _isCredit
-                            ? onAccent
-                            : (isDark ? AppColors.textSecondaryDark : const Color(0xFF4B5563)),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _buildTogglePill(bool isDark) {
+    return IncomeExpenseToggle(
+      isCredit: _isCredit,
+      onChanged: _handleModeChanged,
     );
   }
 
@@ -1240,6 +1188,7 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
     final amountColor = _isCredit
         ? context.appIncome
         : (isDark ? Colors.white : AppColors.textPrimary);
+    final underlineColor = _isCredit ? context.appIncome : context.appExpense;
 
     return Column(
       children: [
@@ -1257,25 +1206,29 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Flexible(
-              child: Text.rich(
-                TextSpan(
-                  style: GoogleFonts.newsreader(
-                    fontSize: 48,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.5,
-                    color: amountColor,
-                  ),
-                  children: [
-                    if (_isCredit)
-                      TextSpan(
-                        text: "+",
-                        style: TextStyle(color: context.appIncome),
-                      ),
-                    TextSpan(text: CurrencyService.symbol),
-                    TextSpan(text: displayAmt),
-                  ],
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                style: GoogleFonts.newsreader(
+                  fontSize: 48,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.5,
+                  color: amountColor,
                 ),
-                overflow: TextOverflow.ellipsis,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (_isCredit)
+                        TextSpan(
+                          text: "+",
+                          style: TextStyle(color: context.appIncome),
+                        ),
+                      TextSpan(text: CurrencyService.symbol),
+                      TextSpan(text: displayAmt),
+                    ],
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             const SizedBox(width: 3),
@@ -1298,10 +1251,12 @@ class _AddEditExpenseSheetState extends State<AddEditExpenseSheet>
         ),
         const SizedBox(height: 12),
         // Solid thin underline
-        Container(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
           width: 240,
           height: 1.5,
-          color: isDark ? AppColors.primaryAccent : AppColors.primary,
+          color: underlineColor,
         ),
       ],
     );

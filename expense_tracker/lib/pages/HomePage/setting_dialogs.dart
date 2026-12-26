@@ -3,6 +3,8 @@ import 'package:expense_tracker/core/theme/app_dimensions.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_spacing.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
+import 'package:expense_tracker/custom_widgets/password_peek_controller.dart';
+import 'package:expense_tracker/custom_widgets/origin_aware_dialog.dart';
 import 'package:expense_tracker/main.dart';
 import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/auth_storage_service.dart';
@@ -108,15 +110,11 @@ class SettingDialogs {
     final newPasswordController = TextEditingController();
     final confirmPasswordController = TextEditingController();
 
-    bool obscureCurrent = true;
-    bool obscureNew = true;
-    bool obscureConfirm = true;
-
     String? currentError;
     String? newError;
     String? confirmError;
 
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -135,58 +133,25 @@ class SettingDialogs {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
+                PasswordDialogField(
                   controller: currentPasswordController,
-                  obscureText: obscureCurrent,
-                  decoration: InputDecoration(
-                    labelText: 'Current Password',
-                    errorText: currentError,
-                    prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                    suffixIcon: IconButton(
-                      tooltip: obscureCurrent ? 'Show password' : 'Hide password',
-                      icon: Icon(
-                        obscureCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        size: 18,
-                      ),
-                      onPressed: () => setDialogState(() => obscureCurrent = !obscureCurrent),
-                    ),
-                  ),
+                  labelText: 'Current Password',
+                  prefixIcon: Icons.lock_outline_rounded,
+                  errorText: currentError,
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                PasswordDialogField(
                   controller: newPasswordController,
-                  obscureText: obscureNew,
-                  decoration: InputDecoration(
-                    labelText: 'New Password',
-                    errorText: newError,
-                    prefixIcon: const Icon(Icons.lock_reset_rounded, size: 20),
-                    suffixIcon: IconButton(
-                      tooltip: obscureNew ? 'Show password' : 'Hide password',
-                      icon: Icon(
-                        obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        size: 18,
-                      ),
-                      onPressed: () => setDialogState(() => obscureNew = !obscureNew),
-                    ),
-                  ),
+                  labelText: 'New Password',
+                  prefixIcon: Icons.lock_reset_rounded,
+                  errorText: newError,
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                PasswordDialogField(
                   controller: confirmPasswordController,
-                  obscureText: obscureConfirm,
-                  decoration: InputDecoration(
-                    labelText: 'Confirm New Password',
-                    errorText: confirmError,
-                    prefixIcon: const Icon(Icons.lock_rounded, size: 20),
-                    suffixIcon: IconButton(
-                      tooltip: obscureConfirm ? 'Show password' : 'Hide password',
-                      icon: Icon(
-                        obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        size: 18,
-                      ),
-                      onPressed: () => setDialogState(() => obscureConfirm = !obscureConfirm),
-                    ),
-                  ),
+                  labelText: 'Confirm New Password',
+                  prefixIcon: Icons.lock_rounded,
+                  errorText: confirmError,
                 ),
               ],
             ),
@@ -301,7 +266,7 @@ class SettingDialogs {
     bool currentDaily = dailyReminders;
     bool currentBudget = budgetAlerts;
 
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
@@ -580,7 +545,7 @@ class SettingDialogs {
   }) {
     final themes = ["Light", "Dark", "System Default"];
 
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -618,7 +583,7 @@ class SettingDialogs {
   }
 
   static void showExportDataDialog(BuildContext context) {
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -671,7 +636,7 @@ class SettingDialogs {
     required BuildContext context,
     required VoidCallback onCacheCleared,
   }) {
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -718,7 +683,7 @@ class SettingDialogs {
   }
 
   static void showPrivacyPolicyDialog(BuildContext context) {
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -765,7 +730,7 @@ class SettingDialogs {
   }
 
   static void showHelpCenterDialog(BuildContext context) {
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -907,7 +872,7 @@ class SettingDialogs {
 
   static void showAboutDialog(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -1014,7 +979,7 @@ class SettingDialogs {
     required Future<void> Function() onLogout,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -1070,7 +1035,7 @@ class SettingDialogs {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    showDialog(
+    showOriginDialog(
       context: context,
       barrierDismissible: true,
       builder: (dialogContext) => AlertDialog(

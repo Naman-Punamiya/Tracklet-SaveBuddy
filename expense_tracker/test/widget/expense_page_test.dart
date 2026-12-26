@@ -90,11 +90,14 @@ void main() {
 
       expect(find.text('Add Expense Entry'), findsOneWidget);
 
-      // Attempt save with empty description and amount
+      // Save button is disabled when description and amount are empty
+      final saveBtn = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Save entry'),
+      );
+      expect(saveBtn.onPressed, isNull);
       await tester.tap(find.widgetWithText(ElevatedButton, 'Save expense'));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('Please enter a description'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Add Expense Entry'), findsOneWidget);
     });
 
     testWidgets('adds an expense entry and updates balance summary card', (WidgetTester tester) async {
@@ -136,9 +139,10 @@ void main() {
 
       await tester.enterText(find.widgetWithText(TextField, 'Description'), 'Grocery Purchase');
       await tester.enterText(find.widgetWithText(TextField, 'Amount (₹)'), '1500');
+      await tester.pump();
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Save expense'));
-      for (int i = 0; i < 10; i++) {
+      for (int i = 0; i < 36; i++) {
         await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
         await tester.pump(const Duration(milliseconds: 50));
       }

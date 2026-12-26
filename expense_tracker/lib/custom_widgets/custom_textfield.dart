@@ -3,6 +3,7 @@ import 'package:expense_tracker/core/theme/app_dimensions.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_spacing.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
+import 'package:expense_tracker/custom_widgets/password_peek_controller.dart';
 import 'package:flutter/material.dart';
 
 class CustomTextfield extends StatefulWidget {
@@ -39,11 +40,47 @@ class CustomTextfield extends StatefulWidget {
 
 class _CustomTextfieldState extends State<CustomTextfield> {
   late bool _obscureText;
+  PeekTextEditingController? _peekController;
 
   @override
   void initState() {
     super.initState();
     _obscureText = widget.isPassword;
+    if (widget.isPassword) {
+      _peekController = PeekTextEditingController(
+        externalController: widget.textEditingController,
+        onPeekStateChanged: _handlePeekStateChanged,
+      );
+    }
+  }
+
+  void _handlePeekStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomTextfield oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isPassword && _peekController == null) {
+      _obscureText = true;
+      _peekController = PeekTextEditingController(
+        externalController: widget.textEditingController,
+        onPeekStateChanged: _handlePeekStateChanged,
+      );
+    } else if (!widget.isPassword && _peekController != null) {
+      _peekController?.dispose();
+      _peekController = null;
+      _obscureText = false;
+    } else if (_peekController != null &&
+        !identical(widget.textEditingController, oldWidget.textEditingController)) {
+      _peekController!.updateExternalController(widget.textEditingController);
+    }
+  }
+
+  @override
+  void dispose() {
+    _peekController?.dispose();
+    super.dispose();
   }
 
   @override
@@ -65,9 +102,14 @@ class _CustomTextfieldState extends State<CustomTextfield> {
       textField: true,
       label: widget.hintText,
       child: TextField(
-        controller: widget.textEditingController,
+        controller:
+            widget.isPassword ? _peekController : widget.textEditingController,
         focusNode: widget.focusNode,
-        obscureText: widget.isPassword ? _obscureText : false,
+        obscureText: widget.isPassword
+            ? (_obscureText && !(_peekController?.isPeeking ?? false))
+            : false,
+        autocorrect: !widget.isPassword,
+        enableSuggestions: !widget.isPassword,
         keyboardType: effectiveKeyboardType,
         textInputAction: widget.textInputAction,
         autofillHints: widget.autofillHints,
@@ -108,6 +150,7 @@ class _CustomTextfieldState extends State<CustomTextfield> {
                   onPressed: () {
                     setState(() {
                       _obscureText = !_obscureText;
+                      _peekController?.isPasswordVisible = !_obscureText;
                     });
                   },
                 )

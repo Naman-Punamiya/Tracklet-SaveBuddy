@@ -1,4 +1,5 @@
 import 'package:expense_tracker/core/theme/app_colors.dart';
+import 'package:expense_tracker/custom_widgets/book_expand_route.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/expense_page.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/expense_report.dart';
 import 'package:expense_tracker/pages/Onboarding/onboarding_overlay.dart';
@@ -12,6 +13,7 @@ class BookInsideHomePage extends StatefulWidget {
   final String bookId;
   final String bookName;
   final String bookSubtitle;
+  final Color? indicatorColor;
   final OnboardingStage? initialOnboardingStage;
   final String? onboardingOwnerScope;
   final OnboardingService? onboardingService;
@@ -25,6 +27,7 @@ class BookInsideHomePage extends StatefulWidget {
     required this.bookId,
     required this.bookName,
     this.bookSubtitle = '',
+    this.indicatorColor,
     this.initialOnboardingStage,
     this.onboardingOwnerScope,
     this.onboardingService,
@@ -138,6 +141,32 @@ class _BookInsideHomePageState extends State<BookInsideHomePage> {
 
     return Stack(
       children: [
+        Positioned.fill(
+          child: Hero(
+            tag: bookHeroTag(widget.bookId),
+            createRectTween: createBookRectTween,
+            flightShuttleBuilder: (
+              flightContext,
+              animation,
+              flightDirection,
+              fromHeroContext,
+              toHeroContext,
+            ) =>
+                buildBookFlightShuttle(
+              flightContext,
+              animation,
+              flightDirection,
+              fromHeroContext,
+              toHeroContext,
+              bookName: widget.bookName,
+              indicatorColor: widget.indicatorColor,
+            ),
+            child: ColoredBox(
+              color:
+                  isDark ? AppColors.darkBackground : AppColors.lightBackground,
+            ),
+          ),
+        ),
         Scaffold(
           backgroundColor:
               isDark ? AppColors.darkBackground : AppColors.lightBackground,

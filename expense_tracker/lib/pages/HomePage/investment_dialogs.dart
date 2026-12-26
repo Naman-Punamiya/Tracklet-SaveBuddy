@@ -3,6 +3,7 @@ import 'package:expense_tracker/core/theme/app_dimensions.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_spacing.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
+import 'package:expense_tracker/custom_widgets/origin_aware_dialog.dart';
 import 'package:expense_tracker/services/currency_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -161,7 +162,7 @@ class InvestmentDialogs {
     String? descriptionError;
     String? amountError;
 
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, dialogSetState) {
@@ -351,7 +352,7 @@ class InvestmentDialogs {
     String? descriptionError;
     String? amountError;
 
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, dialogSetState) {
@@ -512,7 +513,7 @@ class InvestmentDialogs {
     final String category = InvestmentCategoryHelper.resolveCategory(rawDescription);
     final double amount = (item['amount'] as num?)?.toDouble() ?? 0.0;
 
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -609,7 +610,7 @@ class InvestmentDialogs {
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              final confirmed = await showDialog<bool>(
+              final confirmed = await showOriginDialog<bool>(
                 context: context,
                 builder: (confirmCtx) => AlertDialog(
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),

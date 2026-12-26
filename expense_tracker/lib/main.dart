@@ -18,7 +18,7 @@ final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.system);
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await AppNotificationService.instance.init();
+  await AppNotificationService.instance.init(); 
 
   SharedPreferences prefs = await SharedPreferences.getInstance();
 

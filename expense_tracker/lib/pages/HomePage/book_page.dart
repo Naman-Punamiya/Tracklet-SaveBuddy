@@ -2,10 +2,12 @@ import 'dart:async';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
+import 'package:expense_tracker/custom_widgets/book_expand_route.dart';
 import 'package:expense_tracker/custom_widgets/book_list_skeleton.dart';
 import 'package:expense_tracker/custom_widgets/local_data_attention_card.dart';
 import 'package:expense_tracker/custom_widgets/pending_deletion_banner.dart';
 import 'package:expense_tracker/custom_widgets/rate_app_dialog.dart';
+import 'package:expense_tracker/custom_widgets/rolling_balance_text.dart';
 import 'package:expense_tracker/database/database_helper.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/inside_book_page.dart';
 import 'package:expense_tracker/pages/HomePage/book_dialogs.dart';
@@ -63,6 +65,7 @@ class _BookPageState extends State<BookPage> {
 
   List<dynamic> allBooks = [];
   List<dynamic> filteredBooks = [];
+  bool _isOpeningBook = false;
   bool _isInitialLocalReadPending = true;
   bool isLoading = true;
   double _totalBalance = 0.0;
@@ -315,9 +318,11 @@ class _BookPageState extends State<BookPage> {
     }
   }
 
-  void _showAddBookDialog() {
+  void _showAddBookDialog({BuildContext? originContext}) {
     BookDialogs.showAddBookDialog(
       context: context,
+      originContext: originContext,
+      originKey: originContext == null ? widget.newBookFabKey : null,
       nameController: bookNameController,
       subtitleController: bookSubtitleController,
       onAdd: (name, subtitle) async {
@@ -336,9 +341,15 @@ class _BookPageState extends State<BookPage> {
     return;
   }
 
-  void _showEditBookDialog(String id, String currentName, String currentSubtitle) {
+  void _showEditBookDialog(
+    String id,
+    String currentName,
+    String currentSubtitle, {
+    BuildContext? originContext,
+  }) {
     BookDialogs.showEditBookDialog(
       context: context,
+      originContext: originContext,
       id: id,
       currentName: currentName,
       currentSubtitle: currentSubtitle,
@@ -360,13 +371,22 @@ class _BookPageState extends State<BookPage> {
     return;
   }
 
-  void _showBookDetails(Map<String, dynamic> item) {
+  void _showBookDetails(
+    Map<String, dynamic> item, {
+    BuildContext? originContext,
+  }) {
     final String bookName = item['name']?.toString() ?? '';
     final String bookSubtitle = item['subtitle']?.toString() ?? '';
     BookDialogs.showBookDetails(
       context: context,
+      originContext: originContext,
       item: item,
-      onEdit: () => _showEditBookDialog(item['id'].toString(), bookName, bookSubtitle),
+      onEdit: () => _showEditBookDialog(
+        item['id'].toString(),
+        bookName,
+        bookSubtitle,
+        originContext: originContext,
+      ),
       onArchive: () async {
         final messenger = ScaffoldMessenger.of(context);
         await archiveBook(item['id'].toString());
@@ -883,8 +903,8 @@ class _BookPageState extends State<BookPage> {
           ValueListenableBuilder<String>(
             valueListenable: CurrencyService.currencyNotifier,
             builder: (context, _, child) {
-              return Text(
-                CurrencyService.format(_totalBalance),
+              return RollingBalanceText(
+                value: _totalBalance,
                 style: GoogleFonts.newsreader(
                   fontSize: 42,
                   fontWeight: FontWeight.bold,
@@ -1106,26 +1126,34 @@ class _BookPageState extends State<BookPage> {
                 entryCount: entries,
                 lastActivity: lastActive,
                 onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => BookInsideHomePage(
-                        bookId: item['id'].toString(),
-                        bookName: bookName,
-                        email: widget.email,
-                        password: widget.password,
+                  if (_isOpeningBook) return;
+                  _isOpeningBook = true;
+                  try {
+                    await Navigator.push(
+                      context,
+                      BookExpandPageRoute(
+                        builder: (context) => BookInsideHomePage(
+                          bookId: item['id'].toString(),
+                          bookName: bookName,
+                          bookSubtitle: subtitle,
+                          indicatorColor: indicatorColor,
+                          email: widget.email,
+                          password: widget.password,
+                        ),
                       ),
-                    ),
-                  );
-                  if (mounted) {
-                    await _loadBooks();
+                    );
+                    if (mounted) {
+                      await _loadBooks();
+                    }
+                  } finally {
+                    _isOpeningBook = false;
                   }
                 },
                 onLongPress: () {
                   _showBookDetails(item);
                 },
-                onOptionsPressed: () {
-                  _showBookDetails(item);
+                onOptionsPressed: (btnCtx) {
+                  _showBookDetails(item, originContext: btnCtx);
                 },
               );
             },
@@ -1207,7 +1235,7 @@ class _BookCardItem extends StatefulWidget {
   final String lastActivity;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
-  final VoidCallback onOptionsPressed;
+  final ValueChanged<BuildContext> onOptionsPressed;
 
   const _BookCardItem({
     super.key,
@@ -1239,12 +1267,33 @@ class _BookCardItemState extends State<_BookCardItem> {
         (widget.item['amount'] as num?)?.toDouble() ??
         0.0;
 
+    final String bookId = widget.item['id']?.toString() ?? widget.bookName;
+
     return AnimatedScale(
       scale: (isPressed && !reduceMotion) ? 0.985 : 1.0,
       duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 100),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+      child: Hero(
+        tag: bookHeroTag(bookId),
+        createRectTween: createBookRectTween,
+        flightShuttleBuilder: (
+          flightContext,
+          animation,
+          flightDirection,
+          fromHeroContext,
+          toHeroContext,
+        ) =>
+            buildBookFlightShuttle(
+          flightContext,
+          animation,
+          flightDirection,
+          fromHeroContext,
+          toHeroContext,
+          bookName: widget.bookName,
+          indicatorColor: widget.indicatorColor,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
           onTapDown: (_) => setState(() => isPressed = true),
           onTapUp: (_) => setState(() => isPressed = false),
           onTapCancel: () => setState(() => isPressed = false),
@@ -1366,18 +1415,21 @@ class _BookCardItemState extends State<_BookCardItem> {
                   ],
                 ),
                 const SizedBox(width: 4),
-                IconButton(
-                  tooltip: 'Book options',
-                  icon: Icon(
-                    Icons.more_vert_rounded,
-                    size: 20,
-                    color: context.appTextMuted,
+                Builder(
+                  builder: (btnCtx) => IconButton(
+                    tooltip: 'Book options',
+                    icon: Icon(
+                      Icons.more_vert_rounded,
+                      size: 20,
+                      color: context.appTextMuted,
+                    ),
+                    onPressed: () => widget.onOptionsPressed(btnCtx),
                   ),
-                  onPressed: widget.onOptionsPressed,
                 ),
               ],
             ),
           ),
+        ),
         ),
       ),
     );

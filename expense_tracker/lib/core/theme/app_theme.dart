@@ -62,6 +62,8 @@ abstract class AppTheme {
         backgroundColor: AppColors.lightSurface,
         modalBackgroundColor: AppColors.lightSurface,
         surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Color(0x9E000000),
+        modalElevation: 12,
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderLight,
@@ -78,7 +80,10 @@ abstract class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.lightSurface,
-        elevation: 6,
+        surfaceTintColor: Colors.transparent,
+        barrierColor: const Color(0x9E000000),
+        elevation: 12,
+        shadowColor: const Color(0x40000000),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
         titleTextStyle: const TextStyle(
           fontSize: 20,
@@ -186,6 +191,8 @@ abstract class AppTheme {
         backgroundColor: AppColors.darkSurface,
         modalBackgroundColor: AppColors.darkSurface,
         surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Color(0x9E000000),
+        modalElevation: 12,
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderDark,
@@ -202,7 +209,10 @@ abstract class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.darkSurface,
-        elevation: 6,
+        surfaceTintColor: Colors.transparent,
+        barrierColor: const Color(0x9E000000),
+        elevation: 12,
+        shadowColor: const Color(0x66000000),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
         titleTextStyle: const TextStyle(
           fontSize: 20,

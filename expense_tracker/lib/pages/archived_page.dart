@@ -4,7 +4,9 @@ import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
+import 'package:expense_tracker/custom_widgets/book_expand_route.dart';
 import 'package:expense_tracker/custom_widgets/download_pdf_button.dart';
+import 'package:expense_tracker/custom_widgets/origin_aware_dialog.dart';
 import 'package:expense_tracker/custom_widgets/pending_deletion_banner.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/inside_book_page.dart';
 import 'package:expense_tracker/repositories/repository.dart';
@@ -136,7 +138,7 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
   void _showBookDetails(Map<String, dynamic> item) {
     final String bookName = item['name']?.toString() ?? '';
     final String bookSubtitle = item['subtitle']?.toString() ?? '';
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
@@ -166,10 +168,11 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
                     Navigator.pop(dialogContext);
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      BookExpandPageRoute(
                         builder: (_) => BookInsideHomePage(
                           bookId: item['id'].toString(),
                           bookName: bookName,
+                          bookSubtitle: bookSubtitle,
                           email: widget.email,
                           password: widget.password,
                         ),
@@ -254,7 +257,7 @@ class _ArchivedBooksPageState extends State<ArchivedBooksPage> {
 
   Future<void> _confirmAndDeleteBook(Map<String, dynamic> item) async {
     final String bookName = item['name']?.toString() ?? 'this book';
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showOriginDialog<bool>(
       context: context,
       builder: (confirmCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),

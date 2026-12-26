@@ -7,6 +7,7 @@ import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/download_pdf_button.dart';
+import 'package:expense_tracker/custom_widgets/rubber_band_selector.dart';
 import 'package:expense_tracker/pages/HomePage/Expenses/report_components.dart';
 import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/currency_service.dart';
@@ -714,32 +715,39 @@ class _ExpenseReportState extends State<ExpenseReport> {
       button: true,
       selected: isSelected,
       label: label,
-      child: InkWell(
-        onTap: () => _onPeriodTabChanged(index),
-        borderRadius: BorderRadius.circular(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? activeColor : inactiveColor,
+      child: RubberBandSelector(
+        isSelected: isSelected,
+        child: InkWell(
+          onTap: () => _onPeriodTabChanged(index),
+          borderRadius: BorderRadius.circular(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? activeColor : inactiveColor,
+                  ),
+                  child: Text(label),
                 ),
               ),
-            ),
-            Container(
-              width: 24,
-              height: 2.5,
-              decoration: BoxDecoration(
-                color: isSelected ? activeColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: 24,
+                height: 2.5,
+                decoration: BoxDecoration(
+                  color: isSelected ? activeColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

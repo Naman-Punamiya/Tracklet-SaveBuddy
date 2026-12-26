@@ -1,5 +1,6 @@
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
+import 'package:expense_tracker/custom_widgets/origin_aware_dialog.dart';
 import 'package:expense_tracker/services/review_prompt_service.dart';
 import 'package:flutter/material.dart';
 
@@ -26,10 +27,9 @@ class RateAppDialog extends StatefulWidget {
 
     svc.setDialogShowing(true);
     try {
-      final result = await showDialog<String>(
+      final result = await showOriginDialog<String>(
         context: context,
         barrierDismissible: true,
-        barrierColor: Colors.black.withValues(alpha: 0.45),
         builder: (dialogContext) => RateAppDialog(service: svc),
       );
       // If dismissed by tapping outside or hardware back button, snooze so we

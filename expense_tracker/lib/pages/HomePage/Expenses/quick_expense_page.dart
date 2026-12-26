@@ -6,6 +6,8 @@ import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_spacing.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
+import 'package:expense_tracker/custom_widgets/animated_save_button.dart';
+import 'package:expense_tracker/custom_widgets/rubber_band_selector.dart';
 import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/currency_service.dart';
@@ -55,6 +57,9 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
 
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _lastCanSave = false;
+  final GlobalKey<AnimatedSaveButtonState> _saveButtonKey =
+      GlobalKey<AnimatedSaveButtonState>();
   bool _bookWasDeletedNotice = false;
   late bool _isCredit;
   String? _savedConfirmationText;
@@ -73,11 +78,23 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
     _categoryRepo = widget.categoryRepository ?? CategoryRepository();
     _widgetService = widget.homeWidgetService ?? HomeWidgetService.instance;
     _isCredit = widget.initialIsCredit;
+    _amountController.addListener(_handleAmountChanged);
     _loadInitialData();
+  }
+
+  void _handleAmountChanged() {
+    final canSave = _isFormValid;
+    if (canSave != _lastCanSave || (_errorMessage != null && canSave)) {
+      setState(() {
+        _lastCanSave = canSave;
+        if (canSave) _errorMessage = null;
+      });
+    }
   }
 
   @override
   void dispose() {
+    _amountController.removeListener(_handleAmountChanged);
     _amountController.dispose();
     _noteController.dispose();
     _amountFocusNode.dispose();
@@ -185,33 +202,53 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
     return DateFormat('d MMM yyyy').format(dt);
   }
 
-  Future<void> _save() async {
-    if (_isSaving) return;
-
+  String? _firstValidationError() {
     final rawAmount = _amountController.text.trim().replaceAll(',', '');
     final parsed = double.tryParse(rawAmount);
     if (parsed == null) {
-      setState(() => _errorMessage = 'Please enter a valid amount.');
-      return;
+      return 'Please enter a valid amount.';
     }
     if (parsed <= 0) {
-      setState(() => _errorMessage = 'Amount must be greater than 0.');
-      return;
+      return 'Amount must be greater than 0.';
     }
     if (parsed > _maxAmount) {
-      setState(() => _errorMessage = 'Amount is too large.');
-      return;
+      return 'Amount is too large.';
     }
     if (_selectedBook == null) {
-      setState(() => _errorMessage = 'Please select a book first.');
-      return;
+      return 'Please select a book first.';
     }
 
     final bookIdStr = _selectedBook!['id']?.toString() ?? '';
     final bookId = int.tryParse(bookIdStr);
     if (bookId == null || bookId <= 0) {
-      setState(() => _errorMessage = 'Selected book is invalid.');
-      return;
+      return 'Selected book is invalid.';
+    }
+
+    return null;
+  }
+
+  bool get _isFormValid => _firstValidationError() == null;
+
+  bool _validateBeforeSave() {
+    if (_isSaving) return false;
+    final err = _firstValidationError();
+    if (err != null) {
+      setState(() => _errorMessage = err);
+      return false;
+    }
+    setState(() => _errorMessage = null);
+    return true;
+  }
+
+  Future<bool> _save() async {
+    if (_isSaving) return false;
+
+    final rawAmount = _amountController.text.trim().replaceAll(',', '');
+    final parsed = double.tryParse(rawAmount);
+    final bookIdStr = _selectedBook?['id']?.toString() ?? '';
+    final bookId = int.tryParse(bookIdStr);
+    if (parsed == null || bookId == null || bookId <= 0) {
+      return false;
     }
 
     setState(() {
@@ -228,7 +265,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
         (b) => b['id']?.toString() == bookIdStr,
       );
       if (!stillExists) {
-        if (!mounted) return;
+        if (!mounted) return false;
         setState(() {
           _isSaving = false;
           _books = resolution.availableBooks
@@ -239,7 +276,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
           _errorMessage =
               'That book was deleted. Please choose another book.';
         });
-        return;
+        return false;
       }
 
       // Re-validate selected category if categories exist
@@ -282,17 +319,15 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
         );
       } catch (_) {}
 
-      if (!mounted) return;
+      if (!mounted) return true;
       if (widget.isDialogMode) {
         setState(() {
           _isSaving = false;
           _savedConfirmationText =
               'Saved ${CurrencyService.formatCompact(parsed)} to ${_selectedBook!['name'] ?? 'book'}';
         });
-        await Future<void>.delayed(const Duration(milliseconds: 350));
-        if (!mounted) return;
         await _widgetService.closePopup();
-        return;
+        return true;
       }
 
       final messenger = ScaffoldMessenger.maybeOf(context);
@@ -311,12 +346,14 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return true;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _isSaving = false;
         _errorMessage = 'Could not save expense. Please try again.';
       });
+      return false;
     }
   }
 
@@ -331,6 +368,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
 
   @override
   Widget build(BuildContext context) {
+    _lastCanSave = _isFormValid;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
     final cardColor = isDark ? AppColors.darkSurface : AppColors.lightSurface;
@@ -660,37 +698,43 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
                 // Expense / Income Switcher
                 Row(
                   children: [
-                    ChoiceChip(
-                      label: const Text('Expense'),
-                      selected: !_isCredit,
-                      onSelected: _isSaving
-                          ? null
-                          : (_) => setState(() => _isCredit = false),
-                      selectedColor: accent,
-                      backgroundColor: cardColor,
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: !_isCredit
-                            ? context.appOnPrimary
-                            : (isDark ? Colors.white : AppColors.textPrimary),
+                    RubberBandSelector(
+                      isSelected: !_isCredit,
+                      child: ChoiceChip(
+                        label: const Text('Expense'),
+                        selected: !_isCredit,
+                        onSelected: _isSaving
+                            ? null
+                            : (_) => setState(() => _isCredit = false),
+                        selectedColor: accent,
+                        backgroundColor: cardColor,
+                        labelStyle: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: !_isCredit
+                              ? context.appOnPrimary
+                              : (isDark ? Colors.white : AppColors.textPrimary),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('Income'),
-                      selected: _isCredit,
-                      onSelected: _isSaving
-                          ? null
-                          : (_) => setState(() => _isCredit = true),
-                      selectedColor: accent,
-                      backgroundColor: cardColor,
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: _isCredit
-                            ? context.appOnPrimary
-                            : (isDark ? Colors.white : AppColors.textPrimary),
+                    RubberBandSelector(
+                      isSelected: _isCredit,
+                      child: ChoiceChip(
+                        label: const Text('Income'),
+                        selected: _isCredit,
+                        onSelected: _isSaving
+                            ? null
+                            : (_) => setState(() => _isCredit = true),
+                        selectedColor: accent,
+                        backgroundColor: cardColor,
+                        labelStyle: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: _isCredit
+                              ? context.appOnPrimary
+                              : (isDark ? Colors.white : AppColors.textPrimary),
+                        ),
                       ),
                     ),
                   ],
@@ -906,7 +950,7 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
                   key: const Key('quick_expense_note_field'),
                   controller: _noteController,
                   textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _save(),
+                  onSubmitted: (_) => _saveButtonKey.currentState?.triggerSave(),
                   style: TextStyle(
                     fontSize: 15,
                     color: isDark ? Colors.white : AppColors.textPrimary,
@@ -941,33 +985,19 @@ class _QuickExpensePageState extends State<QuickExpensePage> {
         // Prominent Save Expense CTA
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: SizedBox(
-            width: double.infinity,
+          child: AnimatedSaveButton(
+            key: _saveButtonKey,
+            buttonKey: const Key('quick_expense_save_button'),
+            enabled: _isFormValid,
+            label: 'Save Expense',
             height: AppDimensions.buttonHeight52,
-            child: ElevatedButton(
-              key: const Key('quick_expense_save_button'),
-              onPressed: _isSaving ? null : _save,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.appButtonBg,
-                foregroundColor: context.appOnPrimary,
-                elevation: 1,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: _isSaving
-                  ? AppButtonLoading(
-                      color: context.appOnPrimary,
-                    )
-                  : const Text(
-                      'Save Expense',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-            ),
+            idleBorderRadius: 14,
+            backgroundColor: _isCredit
+                ? (isDark ? AppColors.primaryButtonDark : AppColors.income)
+                : AppColors.expense,
+            foregroundColor: Colors.white,
+            onValidate: _validateBeforeSave,
+            onSave: _save,
           ),
         ),
       ],

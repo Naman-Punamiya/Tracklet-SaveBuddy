@@ -4,6 +4,7 @@ import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/category_icon.dart';
+import 'package:expense_tracker/custom_widgets/origin_aware_dialog.dart';
 
 class CategoryDialogs {
   static Widget _buildIconPicker({
@@ -62,6 +63,8 @@ class CategoryDialogs {
 
   static void showAddCategoryDialog({
     required BuildContext context,
+    BuildContext? originContext,
+    GlobalKey? originKey,
     required TextEditingController nameController,
     required List<CategoryIcon> categoryIcons,
     required Future<void> Function(String name, String icon) onAdd,
@@ -71,8 +74,10 @@ class CategoryDialogs {
     bool isSaving = false;
     String? nameError;
 
-    showDialog(
+    showOriginDialog(
       context: context,
+      originContext: originContext,
+      originKey: originKey,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, dialogSetState) {
@@ -165,6 +170,8 @@ class CategoryDialogs {
 
   static void showEditCategoryDialog({
     required BuildContext context,
+    BuildContext? originContext,
+    GlobalKey? originKey,
     required Map<String, dynamic> item,
     required TextEditingController nameController,
     required List<CategoryIcon> categoryIcons,
@@ -179,8 +186,10 @@ class CategoryDialogs {
     bool isSaving = false;
     String? nameError;
 
-    showDialog(
+    showOriginDialog(
       context: context,
+      originContext: originContext,
+      originKey: originKey,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, dialogSetState) {
@@ -273,11 +282,15 @@ class CategoryDialogs {
 
   static void confirmDeleteCategory({
     required BuildContext context,
+    BuildContext? originContext,
+    GlobalKey? originKey,
     required Map<String, dynamic> item,
     required Future<void> Function(String id) onDelete,
   }) {
-    showDialog(
+    showOriginDialog(
       context: context,
+      originContext: originContext,
+      originKey: originKey,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.dialog),
         title: const Text("Delete Category", style: TextStyle(fontWeight: FontWeight.bold)),

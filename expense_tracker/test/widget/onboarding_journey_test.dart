@@ -269,10 +269,14 @@ void main() {
       expect(find.text('Type the amount'), findsNothing);
       expect(find.text('Save entry'), findsOneWidget);
 
-      // Validation failure on empty form
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Save entry'));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Please enter a description'), findsOneWidget);
+      // Save button is disabled on empty form
+      expect(
+        tester
+            .widget<ElevatedButton>(
+                find.widgetWithText(ElevatedButton, 'Save entry'))
+            .onPressed,
+        isNull,
+      );
 
       // Enter real amount via keypad & note
       await tester.tap(find.text('2').last);
@@ -298,7 +302,7 @@ void main() {
 
       // Save entry
       await tester.tap(find.widgetWithText(ElevatedButton, 'Save entry'));
-      await _pumpAsync(tester, count: 10);
+      await _pumpAsync(tester, count: 42);
 
       // Verify real expense persisted and linked to Daily Wallet with exact minor units
       late List<Map<String, dynamic>> savedExpenses;
@@ -497,8 +501,9 @@ void main() {
           find.widgetWithText(TextField, 'Amount (₹)'), '100');
       await tester.enterText(
           find.widgetWithText(TextField, 'Description'), 'Lunch');
+      await tester.pump();
       await tester.tap(find.widgetWithText(ElevatedButton, 'Save entry'));
-      await _pumpAsync(tester, count: 8);
+      await _pumpAsync(tester, count: 42);
 
       // Stays on AddEditExpenseSheet with error and onboarding NOT marked complete
       expect(find.byType(AddEditExpenseSheet), findsOneWidget);
@@ -737,40 +742,21 @@ void main() {
           tester.view.physicalSize.height / tester.view.devicePixelRatio;
       expect(saveRect.bottom, lessThanOrEqualTo(viewportHeight));
 
-      // Validation error renders visibly inside AddEditExpenseSheet (not hidden behind modal)
-      await tester.tap(saveButton);
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(
-        find.descendant(
-          of: find.byType(AddEditExpenseSheet),
-          matching: find.text('Please enter a description'),
-        ),
-        findsOneWidget,
-      );
+      // Save button remains disabled while required fields are missing
+      expect(tester.widget<ElevatedButton>(saveButton).onPressed, isNull);
 
-      // Typing a note clears the validation banner automatically
+      // Typing a note while amount is still empty keeps Save disabled
       await tester.enterText(
           find.widgetWithText(TextField, 'Description'), 'Lunch');
       await tester.pump();
-      expect(find.text('Please enter a description'), findsNothing);
-
-      // Amount validation error is also shown inline inside sheet
-      await tester.tap(saveButton);
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(
-        find.descendant(
-          of: find.byType(AddEditExpenseSheet),
-          matching: find.text('Please enter a valid amount'),
-        ),
-        findsOneWidget,
-      );
+      expect(tester.widget<ElevatedButton>(saveButton).onPressed, isNull);
 
       // Enter valid amount via keypad and save -> closes smoothly and shows Lunch without spinner flash
       await tester.tap(find.text('8').last);
       await tester.tap(find.text('5').last);
       await tester.pump();
       await tester.tap(saveButton);
-      await _pumpAsync(tester, count: 10);
+      await _pumpAsync(tester, count: 42);
 
       expect(find.byType(AddEditExpenseSheet), findsNothing);
       expect(find.text('Lunch'), findsWidgets);

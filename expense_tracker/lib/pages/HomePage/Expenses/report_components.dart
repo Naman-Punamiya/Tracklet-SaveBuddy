@@ -1,5 +1,6 @@
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
+import 'package:expense_tracker/custom_widgets/rubber_band_selector.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -1104,27 +1105,32 @@ class ReportComponents {
                         final monthNum = i + 1;
                         final isCurrent = tempDate.month == monthNum;
                         final monthLabel = DateFormat('MMM').format(DateTime(2026, monthNum));
-                        return GestureDetector(
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            onDateSelected(DateTime(tempDate.year, monthNum, 1));
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: isCurrent
-                                  ? (isDark ? AppColors.primaryButtonDark : accent)
-                                  : (isDark ? AppColors.darkBackground : const Color(0xFFF3F0E8)),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              monthLabel,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+                        return RubberBandSelector(
+                          isSelected: isCurrent,
+                          child: GestureDetector(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              onDateSelected(DateTime(tempDate.year, monthNum, 1));
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              decoration: BoxDecoration(
                                 color: isCurrent
-                                    ? Colors.white
-                                    : (isDark ? AppColors.textPrimaryDark : _textPrimary(isDark)),
+                                    ? (isDark ? AppColors.primaryButtonDark : accent)
+                                    : (isDark ? AppColors.darkBackground : const Color(0xFFF3F0E8)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                monthLabel,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+                                  color: isCurrent
+                                      ? Colors.white
+                                      : (isDark ? AppColors.textPrimaryDark : _textPrimary(isDark)),
+                                ),
                               ),
                             ),
                           ),

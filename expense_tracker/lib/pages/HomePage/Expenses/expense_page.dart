@@ -8,7 +8,10 @@ import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/widgets/app_empty_state.dart';
 import 'package:expense_tracker/core/widgets/app_loading.dart';
 import 'package:expense_tracker/custom_widgets/download_pdf_button.dart';
+import 'package:expense_tracker/custom_widgets/origin_aware_dialog.dart';
 import 'package:expense_tracker/custom_widgets/rate_app_dialog.dart';
+import 'package:expense_tracker/custom_widgets/rolling_balance_text.dart';
+import 'package:expense_tracker/custom_widgets/rubber_band_selector.dart';
 import 'package:expense_tracker/repositories/repository.dart';
 import 'package:expense_tracker/services/auth_session_service.dart';
 import 'package:expense_tracker/services/connectivity_service.dart';
@@ -708,8 +711,8 @@ class _ExpensePageState extends State<ExpensePage> {
         ValueListenableBuilder<String>(
           valueListenable: CurrencyService.currencyNotifier,
           builder: (context, _, child) {
-            return Text(
-              CurrencyService.format(balance),
+            return RollingBalanceText(
+              value: balance,
               style: GoogleFonts.newsreader(
                 fontSize: 38,
                 fontWeight: FontWeight.bold,
@@ -851,21 +854,25 @@ class _ExpensePageState extends State<ExpensePage> {
         button: true,
         selected: isSelected,
         label: label,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              margin: const EdgeInsets.only(right: 8),
-              constraints: const BoxConstraints(minHeight: 40),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? (isDark ? AppColors.primaryButtonDark : const Color(0xFF065F46))
-                    : (isDark ? AppColors.darkCard : const Color(0xFFEDEDEA)),
-                borderRadius: BorderRadius.circular(20),
-              ),
+        child: RubberBandSelector(
+          isSelected: isSelected,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(20),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.only(right: 8),
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (isDark ? AppColors.primaryButtonDark : const Color(0xFF065F46))
+                      : (isDark ? AppColors.darkCard : const Color(0xFFEDEDEA)),
+                  borderRadius: BorderRadius.circular(20),
+                ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -887,6 +894,7 @@ class _ExpensePageState extends State<ExpensePage> {
               ),
             ),
           ),
+        ),
         ),
       );
     }
@@ -1250,7 +1258,7 @@ class _ExpensePageState extends State<ExpensePage> {
     final description = item['description']?.toString() ?? 'this entry';
     final dialogNavigator =
         dialogContext != null ? Navigator.of(dialogContext) : null;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showOriginDialog<bool>(
       context: context,
       builder: (confirmCtx) => AlertDialog(
         title: const Text(
@@ -1309,7 +1317,7 @@ class _ExpensePageState extends State<ExpensePage> {
   }
 
   void _showExpenseDetails(Map<String, dynamic> item) {
-    showDialog(
+    showOriginDialog(
       context: context,
       builder: (dialogContext) {
         return ExpenseDetailsDialog(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_radius.dart';
 import 'package:expense_tracker/core/theme/app_shadows.dart';
+import 'package:expense_tracker/custom_widgets/rubber_band_selector.dart';
 
 class ExpenseFilterSheet extends StatefulWidget {
   final String initialDateFilter;
@@ -171,25 +172,30 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                             _selectedDateFilter = dateOpt;
                           });
                         },
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 40),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? (isDark ? AppColors.darkCard : AppColors.lightCard)
-                                : Colors.transparent,
-                            borderRadius: AppRadius.medium,
-                            boxShadow: isSelected ? AppShadows.cardShadowList : null,
-                          ),
-                          child: Center(
-                            child: Text(
-                              dateOpt,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                color: isSelected
-                                    ? context.appPrimary
-                                    : context.appTextMuted,
+                        child: RubberBandSelector(
+                          isSelected: isSelected,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            constraints: const BoxConstraints(minHeight: 40),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? (isDark ? AppColors.darkCard : AppColors.lightCard)
+                                  : Colors.transparent,
+                              borderRadius: AppRadius.medium,
+                              boxShadow: isSelected ? AppShadows.cardShadowList : null,
+                            ),
+                            child: Center(
+                              child: Text(
+                                dateOpt,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  color: isSelected
+                                      ? context.appPrimary
+                                      : context.appTextMuted,
+                                ),
                               ),
                             ),
                           ),
@@ -234,25 +240,30 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                             _selectedType = typeOpt;
                           });
                         },
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 40),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? (isDark ? AppColors.darkCard : AppColors.lightCard)
-                                : Colors.transparent,
-                            borderRadius: AppRadius.medium,
-                            boxShadow: isSelected ? AppShadows.cardShadowList : null,
-                          ),
-                          child: Center(
-                            child: Text(
-                              typeOpt == "Credit" ? "Income" : typeOpt == "Debit" ? "Expense" : "All",
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                color: isSelected
-                                    ? context.appPrimary
-                                    : context.appTextMuted,
+                        child: RubberBandSelector(
+                          isSelected: isSelected,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            constraints: const BoxConstraints(minHeight: 40),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? (isDark ? AppColors.darkCard : AppColors.lightCard)
+                                  : Colors.transparent,
+                              borderRadius: AppRadius.medium,
+                              boxShadow: isSelected ? AppShadows.cardShadowList : null,
+                            ),
+                            child: Center(
+                              child: Text(
+                                typeOpt == "Credit" ? "Income" : typeOpt == "Debit" ? "Expense" : "All",
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  color: isSelected
+                                      ? context.appPrimary
+                                      : context.appTextMuted,
+                                ),
                               ),
                             ),
                           ),
@@ -283,26 +294,29 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                   final isSelected = _selectedSort == sortOpt;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      selected: isSelected,
-                      label: Text(sortOpt),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected
-                            ? Colors.white
-                            : (isDark ? AppColors.textPrimaryDark : Colors.black87),
+                    child: RubberBandSelector(
+                      isSelected: isSelected,
+                      child: FilterChip(
+                        selected: isSelected,
+                        label: Text(sortOpt),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected
+                              ? Colors.white
+                              : (isDark ? AppColors.textPrimaryDark : Colors.black87),
+                        ),
+                        backgroundColor: isDark ? AppColors.darkSurface : AppColors.primaryTint,
+                        selectedColor: isDark ? AppColors.primaryButtonDark : AppColors.primary,
+                        checkmarkColor: Colors.white,
+                        side: isDark ? const BorderSide(color: AppColors.borderDark) : null,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        onSelected: (_) {
+                          setState(() {
+                            _selectedSort = sortOpt;
+                          });
+                        },
                       ),
-                      backgroundColor: isDark ? AppColors.darkSurface : AppColors.primaryTint,
-                      selectedColor: isDark ? AppColors.primaryButtonDark : AppColors.primary,
-                      checkmarkColor: Colors.white,
-                      side: isDark ? const BorderSide(color: AppColors.borderDark) : null,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedSort = sortOpt;
-                        });
-                      },
                     ),
                   );
                 }).toList(),
@@ -326,29 +340,34 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
               child: Row(
                 children: [
                   // "All" Category Pill
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedCategory = "All";
-                      });
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _selectedCategory == "All"
-                            ? (isDark ? AppColors.primaryButtonDark : AppColors.primary)
-                            : (isDark ? AppColors.darkSurface : AppColors.primaryTint),
-                        borderRadius: AppRadius.pill,
-                      ),
-                      child: Text(
-                        "All",
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                  RubberBandSelector(
+                    isSelected: _selectedCategory == "All",
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedCategory = "All";
+                        });
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
                           color: _selectedCategory == "All"
-                              ? Colors.white
-                              : (isDark ? AppColors.primaryAccent : AppColors.primary),
+                              ? (isDark ? AppColors.primaryButtonDark : AppColors.primary)
+                              : (isDark ? AppColors.darkSurface : AppColors.primaryTint),
+                          borderRadius: AppRadius.pill,
+                        ),
+                        child: Text(
+                          "All",
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _selectedCategory == "All"
+                                ? Colors.white
+                                : (isDark ? AppColors.primaryAccent : AppColors.primary),
+                          ),
                         ),
                       ),
                     ),
@@ -358,21 +377,25 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                     final catName = cat['name'].toString();
                     final isSelected = _selectedCategory == catName;
                     final iconData = _getIconFromName(cat['icon']);
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedCategory = isSelected ? "All" : catName;
-                        });
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? (isDark ? AppColors.primaryButtonDark : AppColors.primary)
-                              : (isDark ? AppColors.darkSurface : AppColors.primaryTint),
-                          borderRadius: AppRadius.pill,
-                        ),
+                    return RubberBandSelector(
+                      isSelected: isSelected,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedCategory = isSelected ? "All" : catName;
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? (isDark ? AppColors.primaryButtonDark : AppColors.primary)
+                                : (isDark ? AppColors.darkSurface : AppColors.primaryTint),
+                            borderRadius: AppRadius.pill,
+                          ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -397,6 +420,7 @@ class _ExpenseFilterSheetState extends State<ExpenseFilterSheet> {
                           ],
                         ),
                       ),
+                    ),
                     );
                   }),
                 ],

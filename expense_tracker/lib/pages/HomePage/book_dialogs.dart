@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:expense_tracker/core/theme/app_colors.dart';
 import 'package:expense_tracker/core/theme/app_text_theme.dart';
+import 'package:expense_tracker/custom_widgets/origin_aware_dialog.dart';
 
 /// Reusable Book name & subtitle input fields shared by [BookDialogs] and onboarding.
 class BookFormFields extends StatelessWidget {
@@ -72,6 +73,8 @@ class BookDialogs {
 
   static void showAddBookDialog({
     required BuildContext context,
+    BuildContext? originContext,
+    GlobalKey? originKey,
     required TextEditingController nameController,
     required TextEditingController subtitleController,
     required Future<void> Function(String name, String subtitle) onAdd,
@@ -80,8 +83,10 @@ class BookDialogs {
     subtitleController.clear();
     String? nameError;
 
-    showDialog(
+    showOriginDialog(
       context: context,
+      originContext: originContext,
+      originKey: originKey,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, dialogSetState) {
           return AlertDialog(
@@ -137,6 +142,8 @@ class BookDialogs {
 
   static void showEditBookDialog({
     required BuildContext context,
+    BuildContext? originContext,
+    GlobalKey? originKey,
     required String id,
     required String currentName,
     required String currentSubtitle,
@@ -148,8 +155,10 @@ class BookDialogs {
     subtitleController.text = currentSubtitle;
     String? nameError;
 
-    showDialog(
+    showOriginDialog(
       context: context,
+      originContext: originContext,
+      originKey: originKey,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, dialogSetState) {
           return AlertDialog(
@@ -221,6 +230,8 @@ class BookDialogs {
 
   static void showBookDetails({
     required BuildContext context,
+    BuildContext? originContext,
+    GlobalKey? originKey,
     required Map<String, dynamic> item,
     required VoidCallback onEdit,
     required VoidCallback onArchive,
@@ -229,8 +240,10 @@ class BookDialogs {
     final String bookName = item['name']?.toString() ?? '';
     final String bookSubtitle = item['subtitle']?.toString() ?? '';
 
-    showDialog(
+    showOriginDialog(
       context: context,
+      originContext: originContext,
+      originKey: originKey,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
@@ -259,8 +272,10 @@ class BookDialogs {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              showDialog(
+              showOriginDialog(
                 context: context,
+                originContext: originContext,
+                originKey: originKey,
                 builder: (confirmContext) => AlertDialog(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                   title: const Text("Manage Book", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),

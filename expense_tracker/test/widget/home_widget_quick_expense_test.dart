@@ -299,16 +299,28 @@ void main() {
           find.byKey(const Key('quick_expense_amount_field')));
       expect(amountField.focusNode?.hasFocus, isTrue);
 
-      // Invalid & zero amount validation
+      // Invalid & zero amount keep Save disabled and ignore taps
+      expect(
+        tester
+            .widget<ElevatedButton>(
+                find.byKey(const Key('quick_expense_save_button')))
+            .onPressed,
+        isNull,
+      );
       await tester.tap(find.byKey(const Key('quick_expense_save_button')));
       await tester.pump();
-      expect(find.text('Please enter a valid amount.'), findsOneWidget);
+      expect(trackingRepo.addCalls, 0);
 
       await tester.enterText(
           find.byKey(const Key('quick_expense_amount_field')), '0');
-      await tester.tap(find.byKey(const Key('quick_expense_save_button')));
       await tester.pump();
-      expect(find.text('Amount must be greater than 0.'), findsOneWidget);
+      expect(
+        tester
+            .widget<ElevatedButton>(
+                find.byKey(const Key('quick_expense_save_button')))
+            .onPressed,
+        isNull,
+      );
 
       // Enter valid amount & note; rapid double-tap Save only triggers 1 write
       await tester.enterText(
@@ -318,7 +330,7 @@ void main() {
       adapter.throwOnUpdate = true;
       await tester.tap(find.byKey(const Key('quick_expense_save_button')));
       await tester.tap(find.byKey(const Key('quick_expense_save_button')));
-      await _pumpAsync(tester, count: 10);
+      await _pumpAsync(tester, count: 40);
 
       expect(trackingRepo.addCalls, 1);
 
@@ -429,15 +441,16 @@ void main() {
       await tester.pump();
       await tester.enterText(
           find.byKey(const Key('quick_expense_amount_field')), '40');
+      await tester.pump();
       await tester.tap(find.byKey(const Key('quick_expense_save_button')));
-      await _pumpAsync(tester, count: 4);
+      await _pumpAsync(tester, count: 38);
       expect(
           find.text('Could not save expense. Please try again.'), findsOneWidget);
 
       // Retry succeeds and triggers cloud sync for authenticated user
       trackingRepo.shouldFail = false;
       await tester.tap(find.byKey(const Key('quick_expense_save_button')));
-      await _pumpAsync(tester, count: 14);
+      await _pumpAsync(tester, count: 42);
 
       expect(mockClient.expensePostCount, 1);
       late List<Map<String, dynamic>> authSaved;
@@ -495,7 +508,7 @@ void main() {
       await tester.enterText(
           find.byKey(const Key('quick_expense_note_field')), 'Snack');
       await tester.tap(find.byKey(const Key('quick_expense_save_button')));
-      await _pumpAsync(tester, count: 8);
+      await _pumpAsync(tester, count: 36);
 
       late List<Map<String, dynamic>> saved;
       await tester.runAsync(() async {
